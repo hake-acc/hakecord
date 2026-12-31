@@ -22,7 +22,7 @@ object DevBadge {
         if (needsBadge(id)) {
             val tv = view.j.b
             tv.visibility = View.VISIBLE
-            tv.text = "Bluecord Dev"
+            tv.text = "Hakecord Dev"
             tv.setCompoundDrawablesWithIntrinsicBounds(VERIFIED_DEV_BADGE, 0, 0, 0)
         }
     }

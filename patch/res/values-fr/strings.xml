@@ -6437,7 +6437,7 @@ de message épinglé… pour l'instant."</string>
     <string name="notification_reply_failed">Impossible de répondre à {recipient}</string>
     <string name="notification_reply_success">Réponse envoyée à {recipient}</string>
     <string name="notification_settings">Paramètres de notification</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">"Quelqu'un joue !"</string>
     <string name="notifications">Notifications</string>
     <string name="notifications_muted">Notifications rendues muettes</string>

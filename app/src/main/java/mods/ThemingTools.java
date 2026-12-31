@@ -83,7 +83,7 @@ public class ThemingTools {
     private static final String TAG = ThemingTools.class.getSimpleName();
 
     private static Typeface typeface;
-    public static final int KIK_BLUE_COLOR = Color.parseColor("#ff26beff");
+    public static final int KIK_BLUE_COLOR = Color.parseColor("#ff66a3a3");
 
     public static void init(Activity activity) {
         BluecordSmaliVerifier.verifyProblematicClasses();
@@ -310,19 +310,17 @@ public class ThemingTools {
     }
 
     public static void setWelcomeText(final TextView tv, final CharSequence text) {
-        if (text.toString().equalsIgnoreCase("Welcome To Bluecord")) {
+        if (text.toString().equalsIgnoreCase("Welcome To Hakecord")) {
             ValueAnimator va = new ValueAnimator();
             va.setIntValues(
-                    Color.parseColor("#6d41ba"),
-                    Color.parseColor("#963cab"),
-                    Color.parseColor("#41a0ba"),
-                    Color.parseColor("#43d164"),
-                    Color.parseColor("#6d41ba")
+                    Color.parseColor("#357c7c"),
+                    Color.parseColor("#66a3a3")
             );
             va.setEvaluator(new ArgbEvaluator());
             va.addUpdateListener(animation -> tv.setTextColor((Integer) animation.getAnimatedValue()));
+            va.setRepeatMode(ValueAnimator.REVERSE);
             va.setRepeatCount(-1);
-            va.setDuration(7500);
+            va.setDuration(4200);
             va.start();
         }
         tv.setText(text);
@@ -471,7 +469,7 @@ public class ThemingTools {
                 : BuildConfig.COMMIT_HASH.substring(0, 6);
 
         SpannableStringBuilder sb = new SpannableStringBuilder();
-        sb.append("Bluecord ");
+        sb.append("Hakecord ");
         int pos = sb.length();
         sb.append("v").append(URLConstants.getVersionString());
         // sb.setSpan(new StyleSpan(Typeface.BOLD), pos, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

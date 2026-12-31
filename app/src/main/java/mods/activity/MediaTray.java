@@ -172,7 +172,7 @@ public class MediaTray {
             addIfTyped("italic", "makes text italic");
             addIfTyped("u", "underlines text");
             addIfTyped("s", "makes text strikethrough");
-            addIfTyped("bluecord", "how this mod came to be");
+            addIfTyped("hakecord", "how this mod came to be");
             addIfTyped("update", "update link for " + Strings.getAppName());
             addIfTyped("web", "Opens this chat in a web browser to access missing features");
 
@@ -239,7 +239,7 @@ public class MediaTray {
                 command.startsWith(ensurePrefix("s "))      || command.startsWith(ensurePrefix("u "))       ||
                 command.startsWith(ensurePrefix("tr "))     || command.startsWith(ensurePrefix("web"))      ||
                 command.equals(ensurePrefix("update"))      || command.startsWith(ensurePrefix("ud "))      ||
-                command.equals(ensurePrefix("bluecord"))    || command.startsWith(ensurePrefix("mock "))    ||
+                command.equals(ensurePrefix("hakecord"))    || command.equals(ensurePrefix("bluecord"))    || command.startsWith(ensurePrefix("mock "))    ||
                 command.equals(ensurePrefix("upper "))      || command.equals(ensurePrefix("reverse "))     ||
                 command.equals(ensurePrefix("id"))          ||
                 command.equals(ensurePrefix("blank"))       || isExistingCustomCommand(text);
@@ -314,7 +314,7 @@ public class MediaTray {
                 if (limit < 1 || limit > MessageDeleterTask.DELETE_LIMIT_UPPER_BOUND) {
                     ToastUtil.toast("Use a number between 1-" + MessageDeleterTask.DELETE_LIMIT_UPPER_BOUND);
                 } else if (channelId == null) {
-                    ToastUtil.toast("Could not locate the current channel. Restart Bluecord and retry.");
+                    ToastUtil.toast("Could not locate the current channel. Restart Hakecord and retry.");
                 } else if (!DiscordTools.isNetworkConnected()) {
                     ToastUtil.toast("You don't appear to be connected to the Internet. Check your connection and retry.");
                 } else {
@@ -355,7 +355,7 @@ public class MediaTray {
         else if (text.equals("update")) {
             BluecordUpdater.checkFromPreferences(mFragment.requireActivity());
         }
-        else if (text.equals("bluecord")) {
+        else if (text.equals("hakecord") || text.equals("bluecord")) {
             FragmentActivity activity = mFragment.getActivity();
             if (activity != null) {
                 activity.runOnUiThread(() -> {

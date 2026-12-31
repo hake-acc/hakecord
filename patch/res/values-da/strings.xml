@@ -6440,7 +6440,7 @@ ingen fastgjorte beskeder… endnu."</string>
     <string name="notification_reply_failed">Det mislykkedes at svare på {recipient}</string>
     <string name="notification_reply_success">Svarede på {recipient}</string>
     <string name="notification_settings">Meddelelsesindstillinger</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Nogen spiller</string>
     <string name="notifications">Meddelelser</string>
     <string name="notifications_muted">Meddelelser, der er gjort stumme</string>

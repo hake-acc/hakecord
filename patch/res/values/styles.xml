@@ -126,13 +126,13 @@
         <item name="colorBackgroundMentionedHover">#14faa61a</item>
         <item name="colorBackgroundMessageAutomod">#0ded4245</item>
         <item name="colorBackgroundMessageAutomodHover">#1aed4245</item>
-        <item name="colorBackgroundMessageHover">#12040405</item>
+        <item name="colorBackgroundMessageHover">#0dffffff</item>
         <item name="colorBackgroundMobilePrimary">@color/primary_dark_600</item>
         <item name="colorBackgroundMobileSecondary">@color/primary_dark_630</item>
-        <item name="colorBackgroundModifierAccent">#7a4f545c</item>
-        <item name="colorBackgroundModifierActive">#994f545c</item>
-        <item name="colorBackgroundModifierHover">#664f545c</item>
-        <item name="colorBackgroundModifierSelected">#994f545c</item>
+        <item name="colorBackgroundModifierAccent">#26357c7c</item>
+        <item name="colorBackgroundModifierActive">#24ffffff</item>
+        <item name="colorBackgroundModifierHover">#14ffffff</item>
+        <item name="colorBackgroundModifierSelected">#1fffffff</item>
         <item name="colorBackgroundNestedFloating">@color/primary_dark_630</item>
         <item name="colorBackgroundPrimary">@color/primary_dark_600</item>
         <item name="colorBackgroundSecondary">@color/primary_dark_630</item>
@@ -192,8 +192,8 @@
         <item name="colorChanneltextareaBackground">@color/primary_dark_560</item>
         <item name="colorControlBrandForeground">@color/brand_360</item>
         <item name="colorControlBrandForegroundNew">@color/brand_new_360</item>
-        <item name="colorDeprecatedCardBg">#99202225</item>
-        <item name="colorDeprecatedCardEditableBg">#4d202225</item>
+        <item name="colorDeprecatedCardBg">#99121315</item>
+        <item name="colorDeprecatedCardEditableBg">#4d121315</item>
         <item name="colorDeprecatedQuickswitcherInputBackground">@color/primary_dark_400</item>
         <item name="colorDeprecatedQuickswitcherInputPlaceholder">#4dffffff</item>
         <item name="colorDeprecatedStoreBg">@color/primary_dark_600</item>
@@ -208,7 +208,7 @@
         <item name="colorInfoDangerBackground">#1aed4245</item>
         <item name="colorInfoDangerForeground">@color/status_red_500</item>
         <item name="colorInfoDangerText">@color/white</item>
-        <item name="colorInfoHelpBackground">#1a00b0f4</item>
+        <item name="colorInfoHelpBackground">#1a357c7c</item>
         <item name="colorInfoHelpForeground">@color/link</item>
         <item name="colorInfoHelpText">@color/white</item>
         <item name="colorInfoPositiveBackground">#1a3ba55c</item>
@@ -264,10 +264,10 @@
         <item name="colorBackgroundMessageHover">#05060607</item>
         <item name="colorBackgroundMobilePrimary">@color/primary_light_100</item>
         <item name="colorBackgroundMobileSecondary">@color/white</item>
-        <item name="colorBackgroundModifierAccent">#3d6a7480</item>
-        <item name="colorBackgroundModifierActive">#3d6a7480</item>
-        <item name="colorBackgroundModifierHover">#296a7480</item>
-        <item name="colorBackgroundModifierSelected">#3d6a7480</item>
+        <item name="colorBackgroundModifierAccent">#26357c7c</item>
+        <item name="colorBackgroundModifierActive">#1a000000</item>
+        <item name="colorBackgroundModifierHover">#0d000000</item>
+        <item name="colorBackgroundModifierSelected">#14000000</item>
         <item name="colorBackgroundNestedFloating">@color/white</item>
         <item name="colorBackgroundPrimary">@color/white</item>
         <item name="colorBackgroundSecondary">@color/primary_light_130</item>
@@ -328,7 +328,7 @@
         <item name="colorControlBrandForeground">@color/brand_500</item>
         <item name="colorControlBrandForegroundNew">@color/brand_new_500</item>
         <item name="colorDeprecatedCardBg">@color/primary_light_100</item>
-        <item name="colorDeprecatedCardEditableBg">#99f6f6f7</item>
+        <item name="colorDeprecatedCardEditableBg">#99fafafa</item>
         <item name="colorDeprecatedQuickswitcherInputBackground">@color/white</item>
         <item name="colorDeprecatedQuickswitcherInputPlaceholder">#4d4f545c</item>
         <item name="colorDeprecatedStoreBg">@color/primary_light_100</item>
@@ -343,7 +343,7 @@
         <item name="colorInfoDangerBackground">#1ad83c3f</item>
         <item name="colorInfoDangerForeground">@color/status_red_530</item>
         <item name="colorInfoDangerText">@color/black</item>
-        <item name="colorInfoHelpBackground">#1a0067e0</item>
+        <item name="colorInfoHelpBackground">#1a357c7c</item>
         <item name="colorInfoHelpForeground">@color/link_light</item>
         <item name="colorInfoHelpText">@color/black</item>
         <item name="colorInfoPositiveBackground">#0d338f50</item>
@@ -436,7 +436,7 @@
         <item name="chat_embed_bg">@drawable/drawable_chat_embed_dark_background</item>
         <item name="chat_send_btn">@color/chat_send_btn_dark</item>
         <item name="chat_send_btn_bg">@color/chat_send_btn_bg_dark</item>
-        <item name="color_bg_private_channel_presence_selected">#ff42464d</item>
+        <item name="color_bg_private_channel_presence_selected">#ff34373c</item>
         <item name="container_bg_dark_a60">@drawable/drawable_rect_rounded_dark_a60</item>
         <item name="drawable_channels_onboarding">@drawable/img_channels_onboarding_dark</item>
         <item name="drawable_circle_guild_badge_activateable">@drawable/drawable_circle_guild_badge_activateable_dark</item>
@@ -639,7 +639,7 @@
         <item name="tabTextColor">@color/white_alpha_40</item>
         <item name="theme_backspace_icon">@drawable/ic_backspace_white_24dp</item>
         <item name="theme_chat_block_quote_divider">@color/primary_500</item>
-        <item name="theme_chat_blocked_bg">#ff34373c</item>
+        <item name="theme_chat_blocked_bg">#ff2a2d31</item>
         <item name="theme_chat_blocked_text">@color/grey_unread</item>
         <item name="theme_chat_code">@color/primary_630</item>
         <item name="theme_chat_codeblock_border">@color/primary_660</item>
@@ -652,7 +652,7 @@
         <item name="theme_chat_input_divider">@color/dark_grey_2_alpha_10</item>
         <item name="theme_chat_input_photo_selection_icon">@drawable/ic_img_selected_dark_theme</item>
         <item name="theme_chat_loading_spinner_color">@color/white</item>
-        <item name="theme_chat_mention_background">#4d5865f2</item>
+        <item name="theme_chat_mention_background">#4d357c7c</item>
         <item name="theme_chat_mention_foreground">@color/brand_new_260</item>
         <item name="theme_chat_mentioned_me">#1afaa61a</item>
         <item name="theme_chat_reaction_background">@drawable/drawable_bg_reaction_dark</item>
@@ -664,7 +664,7 @@
         <item name="theme_expression_picker_item_placeholder">@drawable/ic_expression_picker_item_placeholder_primary_500</item>
         <item name="theme_expression_tray_search_icon_empty">@drawable/ic_expression_search_empty_dark</item>
         <item name="theme_forum_post_tag_background">@drawable/bg_forum_post_tag_dark</item>
-        <item name="theme_friends_divider">#ff303337</item>
+        <item name="theme_friends_divider">#ff26282b</item>
         <item name="theme_friends_no_block">@drawable/img_empty_friends_none_blocked_dark</item>
         <item name="theme_friends_no_friends">@drawable/img_empty_friends_none_dark</item>
         <item name="theme_friends_no_online">@drawable/img_empty_friends_none_online_dark</item>
@@ -928,7 +928,7 @@
         <item name="theme_chat_input">@color/white</item>
         <item name="theme_chat_input_button_tint_colors">@color/chat_input_button_tint_colors_light</item>
         <item name="theme_chat_input_content_tab_bg">@drawable/drawable_rect_rounded_white_corner_radius_8dp</item>
-        <item name="theme_chat_input_divider">#ffe5e5e5</item>
+        <item name="theme_chat_input_divider">#ffe5e5e7</item>
         <item name="theme_chat_input_photo_selection_icon">@drawable/ic_img_selected_light_theme</item>
         <item name="theme_chat_loading_spinner_color">@color/brand</item>
         <item name="theme_chat_mention_background">@color/brand_new_160</item>
@@ -1046,7 +1046,7 @@
         <item name="colorControlActivated">@color/brand_new_500</item>
         <item name="colorControlNormal">@color/primary_100</item>
         <item name="colorPrimary">@color/primary_600</item>
-        <item name="colorPrimaryDark">#ff2b2e31</item>
+        <item name="colorPrimaryDark">#ff18191c</item>
     </style>
     <style name="AppTheme.Dark.Evil" parent="@style/AppTheme.Dark">
         <item name="bg_mentions">@drawable/drawable_overlay_mentions_primary_800</item>
@@ -1076,7 +1076,7 @@
         <item name="colorControlActivated">@color/brand_360</item>
         <item name="colorControlNormal">@color/primary_100</item>
         <item name="colorPrimary">@color/primary_600</item>
-        <item name="colorPrimaryDark">#ff2b2e31</item>
+        <item name="colorPrimaryDark">#ff18191c</item>
     </style>
     <style name="AppTheme.Dark.Notice.PositiveRed" parent="@style/AppTheme.Dark.Notice">
         <item name="buttonBarPositiveButtonStyle">@style/UiKit.Material.Button.Red.Fit</item>
@@ -1172,7 +1172,7 @@
         <item name="colorButtonNormal">@color/brand_new_500</item>
         <item name="colorControlActivated">@color/brand_new_500</item>
         <item name="colorPrimary">@color/white</item>
-        <item name="colorPrimaryDark">#ffe5e5e5</item>
+        <item name="colorPrimaryDark">#ffe5e5e7</item>
     </style>
     <style name="AppTheme.Light.Notice" parent="@style/Theme.AppCompat.Light.Dialog">
         <item name="buttonBarNegativeButtonStyle">@style/UiKit.Material.Button.Transparent.Fit</item>
@@ -1181,7 +1181,7 @@
         <item name="colorButtonNormal">@color/brand_500</item>
         <item name="colorControlActivated">@color/brand_500</item>
         <item name="colorPrimary">@color/white</item>
-        <item name="colorPrimaryDark">#ffe5e5e5</item>
+        <item name="colorPrimaryDark">#ffe5e5e7</item>
     </style>
     <style name="AppTheme.Light.Notice.PositiveRed" parent="@style/AppTheme.Light.Notice">
         <item name="buttonBarPositiveButtonStyle">@style/UiKit.Material.Button.Red.Fit</item>
@@ -1202,7 +1202,7 @@
         <item name="asset_default_avatar_32dp">@drawable/asset_default_avatar_32dp</item>
         <item name="asset_default_avatar_64dp">@drawable/asset_default_avatar_64dp</item>
         <item name="asset_default_avatar_80dp">@drawable/asset_default_avatar_80dp</item>
-        <item name="colorControlBrandForeground_Alpha20">#33949cf7</item>
+        <item name="colorControlBrandForeground_Alpha20">#3366a3a3</item>
         <item name="color_brand">@color/brand_new</item>
         <item name="color_brand_100">@color/brand_new_100</item>
         <item name="color_brand_130">@color/brand_new_130</item>
@@ -1229,7 +1229,7 @@
         <item name="color_brand_830">@color/brand_new_830</item>
         <item name="color_brand_860">@color/brand_new_860</item>
         <item name="color_brand_900">@color/brand_new_900</item>
-        <item name="color_brand_alpha_20">#335865f2</item>
+        <item name="color_brand_alpha_20">#33357c7c</item>
         <item name="font_display_bold">@font/ginto_bold</item>
         <item name="font_display_normal">@font/ginto_regular</item>
         <item name="font_display_semibold">@font/ginto_medium</item>
@@ -6995,15 +6995,16 @@
     </style>
 	
 	<style name="PrefsTheme" parent="@style/Theme.AppCompat.NoActionBar">
-        <item name="android:textColorPrimary">#ffffffff</item>
-        <item name="android:textColorSecondary">#ffcccccc</item>
-        <item name="android:windowBackground">#ff2f3136</item>
-        <item name="android:textColor">#ffffffff</item>
-        <item name="android:background">#ff2f3136</item>
+        <item name="android:textColorPrimary">#fff2f3f4</item>
+        <item name="android:textColorSecondary">#ffa0a3a7</item>
+        <item name="android:windowBackground">#ff18191c</item>
+        <item name="android:textColor">#fff2f3f4</item>
+        <item name="android:background">#ff18191c</item>
         <item name="android:divider">@null</item>
         <item name="android:dividerHeight">0.0dip</item>
         <item name="android:listDivider">@null</item>
         <item name="android:colorControlActivated">@color/brand_500</item>
+        <item name="android:colorAccent">@color/brand_500</item>
         <item name="android:colorPrimary">@color/brand_500</item>
         <item name="android:colorPrimaryDark">@color/brand_500</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
@@ -7012,15 +7013,16 @@
         <item name="colorTabsDivider">@android:color/transparent</item>
     </style>
 	<style name="PrefsTheme.NoRebrand" parent="@style/Theme.AppCompat.NoActionBar">
-        <item name="android:textColorPrimary">#ffffffff</item>
-        <item name="android:textColorSecondary">#ffcccccc</item>
-        <item name="android:windowBackground">#ff2f3136</item>
-        <item name="android:textColor">#ffffffff</item>
-        <item name="android:background">#ff2f3136</item>
+        <item name="android:textColorPrimary">#fff2f3f4</item>
+        <item name="android:textColorSecondary">#ffa0a3a7</item>
+        <item name="android:windowBackground">#ff18191c</item>
+        <item name="android:textColor">#fff2f3f4</item>
+        <item name="android:background">#ff18191c</item>
         <item name="android:divider">@null</item>
         <item name="android:dividerHeight">0.0dip</item>
         <item name="android:listDivider">@null</item>
         <item name="android:colorControlActivated">@color/legacy_brand_500</item>
+        <item name="android:colorAccent">@color/legacy_brand_500</item>
         <item name="android:colorPrimary">@color/legacy_brand_500</item>
         <item name="android:colorPrimaryDark">@color/legacy_brand_500</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

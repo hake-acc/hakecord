@@ -6465,7 +6465,7 @@ przypiętych wiadomości… jeszcze."</string>
     <string name="notification_reply_failed">Nie udało się odpowiedzieć {recipient}</string>
     <string name="notification_reply_success">Odpowiedziano {recipient}</string>
     <string name="notification_settings">Ustawienia powiadomień</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Ktoś gra w grę</string>
     <string name="notifications">Powiadomienia</string>
     <string name="notifications_muted">Powiadomienia, wyciszone</string>

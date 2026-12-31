@@ -6440,7 +6440,7 @@ připnuté zprávy… zatím."</string>
     <string name="notification_reply_failed">Nepodařilo se odpovědět {recipient}</string>
     <string name="notification_reply_success">Odpověděl jsi {recipient}</string>
     <string name="notification_settings">Nastavení upozornění</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Někdo hraje</string>
     <string name="notifications">Oznámení</string>
     <string name="notifications_muted">Oznámení, ztlumeno</string>

@@ -6441,7 +6441,7 @@ kiinnitettyjä viestejä… vielä."</string>
     <string name="notification_reply_failed">Vastaaminen käyttäjälle {recipient} epäonnistui</string>
     <string name="notification_reply_success">Vastattu käyttäjälle {recipient}</string>
     <string name="notification_settings">Ilmoitusasetukset</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Joku pelailee</string>
     <string name="notifications">Ilmoitukset</string>
     <string name="notifications_muted">Ilmoitukset mykistetty</string>

@@ -6466,7 +6466,7 @@
     <string name="notification_reply_failed">Не удалось ответить {recipient}</string>
     <string name="notification_reply_success">Ответил(а) {recipient}</string>
     <string name="notification_settings">Параметры уведомлений</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Кто-то играет</string>
     <string name="notifications">Уведомления</string>
     <string name="notifications_muted">Уведомления, заглушено</string>

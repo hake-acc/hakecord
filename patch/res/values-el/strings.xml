@@ -6441,7 +6441,7 @@ Avatar"</string>
     <string name="notification_reply_failed">Δεν απάντησε στον {recipient}</string>
     <string name="notification_reply_success">Απάντησε στον {recipient}</string>
     <string name="notification_settings">Ρυθμίσεις ειδοποιήσεων</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Κάποιος παίζει</string>
     <string name="notifications">Ειδοποιήσεις</string>
     <string name="notifications_muted">Ειδοποιήσεις, σε σίγαση</string>

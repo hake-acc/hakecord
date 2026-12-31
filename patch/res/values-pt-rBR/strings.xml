@@ -6408,7 +6408,7 @@ mensagens fixadas… ainda."</string>
     <string name="notification_reply_failed">Falha ao responder a {recipient}</string>
     <string name="notification_reply_success">Respondeu a {recipient}</string>
     <string name="notification_settings">Config. de notificação</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Alguém jogando</string>
     <string name="notifications">Notificações</string>
     <string name="notifications_muted">Notificações silenciadas</string>

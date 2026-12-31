@@ -6461,7 +6461,7 @@ attaccati… per ora."</string>
     <string name="notification_reply_failed">Non è stato possibile rispondere a {recipient}</string>
     <string name="notification_reply_success">Risposta inviata a {recipient}</string>
     <string name="notification_settings">Impostazioni delle notifiche</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Qualcuno sta giocando</string>
     <string name="notifications">Notifiche</string>
     <string name="notifications_muted">Notifiche, silenziate</string>

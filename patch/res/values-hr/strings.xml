@@ -6423,7 +6423,7 @@ prikvačenu poruku… zasad."</string>
     <string name="notification_reply_failed">Pogreška pri slanju poruke za {recipient}</string>
     <string name="notification_reply_success">Odgovorio/la na {recipient}</string>
     <string name="notification_settings">Postavke obavijesti</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Netko se igra</string>
     <string name="notifications">Obavijesti</string>
     <string name="notifications_muted">Obavijesti, utišane</string>

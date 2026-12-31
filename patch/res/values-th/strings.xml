@@ -6441,7 +6441,7 @@ Hub ไม่มีส่วนเกี่ยวข้องหรือได�
     <string name="notification_reply_failed">ตอบกลับ {recipient} ไม่สำเร็จ</string>
     <string name="notification_reply_success">ตอบกลับ {recipient}</string>
     <string name="notification_settings">ตั้งค่าการแจ้งเตือน</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">ใครบางคนกำลังเล่น</string>
     <string name="notifications">การแจ้งเตือน</string>
     <string name="notifications_muted">ปิดแจ้งเตือนอยู่</string>

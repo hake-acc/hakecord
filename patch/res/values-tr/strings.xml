@@ -6467,7 +6467,7 @@ hiçbir sabitlenmiş mesajı yok… henüz."</string>
     <string name="notification_reply_failed">{recipient} kişisine yanıt verilemedi</string>
     <string name="notification_reply_success">{recipient} kişisine yanıt verildi</string>
     <string name="notification_settings">Bildirim Ayarları</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Birileri Oynuyor</string>
     <string name="notifications">Bildirimler</string>
     <string name="notifications_muted">Bildirimler susturuldu</string>

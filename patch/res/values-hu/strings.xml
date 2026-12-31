@@ -6440,7 +6440,7 @@ kitűzött üzenete… egyelőre."</string>
     <string name="notification_reply_failed">Nem sikerült elküldeni a választ {recipient} felhasználónak</string>
     <string name="notification_reply_success">Válasz {recipient} felhasználónak elküldve</string>
     <string name="notification_settings">Értesítési beállítások</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Valaki játszadozik</string>
     <string name="notifications">Értesítések</string>
     <string name="notifications_muted">Értesítések elnémítva</string>

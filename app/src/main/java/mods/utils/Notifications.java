@@ -28,8 +28,8 @@ public class Notifications {
     static {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Bluecord Notifications", NotificationManager.IMPORTANCE_DEFAULT);
-                channel.setDescription("All notifications added by the Bluecord mod");
+                NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Hakecord Notifications", NotificationManager.IMPORTANCE_DEFAULT);
+                channel.setDescription("All notifications added by the Hakecord mod");
 
                 // Register the channel with the system; you can't change the importance
                 // or other notification behaviors after this

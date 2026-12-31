@@ -1,6 +1,7 @@
 package mods.activity;
 
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.preference.Preference;
 import android.preference.PreferenceFragment;
@@ -9,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 
 import java.util.HashMap;
 
@@ -93,20 +95,40 @@ public class BlueSettingsFragment extends PreferenceFragment {
 
         if (v != null && v.getParent() != null) {
             v.setBackgroundColor(Colors.getThemeBackground());
+
+            int primaryText = Color.parseColor("#fff2f3f4");
+            int dividerColor = Color.parseColor("#ff26282b");
+            float density = getResources().getDisplayMetrics().density;
+            int dividerHeight = Math.max(1, Math.round(density));
+
             LinearLayout toolBarContainer = new LinearLayout(getActivity());
             toolBarContainer.setOrientation(LinearLayout.VERTICAL);
 
             ActionBar actionBar = new ActionBar(getActivity(), getPreferenceScreen().getTitle().toString(), null);
-            actionBar.setTitleTextColor(Color.WHITE);
+            actionBar.setTitleTextColor(primaryText);
             ImageView backButton = actionBar.getBackButtonView();
 
-            actionBar.setBackgroundColor(Color.parseColor("#ff2f3136"));
-            backButton.setColorFilter(Color.WHITE);
+            actionBar.setBackgroundColor(Color.parseColor("#ff18191c"));
+            backButton.setColorFilter(primaryText);
 
             toolBarContainer.addView(actionBar);
+
+            View toolbarDivider = new View(getActivity());
+            toolbarDivider.setBackgroundColor(dividerColor);
+            toolbarDivider.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dividerHeight));
+            toolBarContainer.addView(toolbarDivider);
+
             ViewGroup viewGroup = (ViewGroup) v.getParent();
             viewGroup.removeView(v);
             toolBarContainer.addView(v);
+
+            ListView listView = v.findViewById(android.R.id.list);
+            if (listView != null) {
+                listView.setDivider(new ColorDrawable(dividerColor));
+                listView.setDividerHeight(dividerHeight);
+                listView.setPadding(0, 0, 0, Math.round(8 * density));
+                listView.setClipToPadding(false);
+            }
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -1);
 

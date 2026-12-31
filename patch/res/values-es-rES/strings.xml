@@ -6302,7 +6302,7 @@ ningún mensaje fijado… aún."</string>
     <string name="notification_reply_failed">No se ha podido responder a {recipient}</string>
     <string name="notification_reply_success">Has respondido a {recipient}</string>
     <string name="notification_settings">Ajustes de notificaciones</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Alguien está jugando</string>
     <string name="notifications">Notificaciones</string>
     <string name="notifications_muted">Notificaciones silenciadas</string>

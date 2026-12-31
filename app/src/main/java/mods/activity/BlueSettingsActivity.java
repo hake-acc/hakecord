@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -29,6 +28,7 @@ import mods.utils.LogUtils;
 import mods.utils.StoragePermissionUtils;
 import mods.utils.ThreadUtils;
 import mods.utils.ToastUtil;
+import mods.view.Colors;
 
 @SuppressWarnings("unused")
 public class BlueSettingsActivity extends AppCompatActivity implements SharedPreferences.OnSharedPreferenceChangeListener {
@@ -78,7 +78,7 @@ public class BlueSettingsActivity extends AppCompatActivity implements SharedPre
         Prefs.getPreferences().registerOnSharedPreferenceChangeListener(this);
 
         LinearLayout layout = new LinearLayout(this);
-        layout.setBackgroundColor(Color.parseColor("#ff1f2235"));
+        layout.setBackgroundColor(Colors.getThemeBackground());
         setContentView(layout);
 
         needsActivityRefresh = false;
@@ -152,7 +152,7 @@ public class BlueSettingsActivity extends AppCompatActivity implements SharedPre
             ToastUtil.customToast(this, "Storage permissions are needed to use this feature!");
         } else if (!this.needsRestart && StoragePermissionUtils.needsRestartForKey(s)) {
             this.needsRestart = true;
-            ToastUtil.customToast(this, "Bluecord will restart to apply changes after exiting");
+            ToastUtil.customToast(this, "Hakecord will restart to apply changes after exiting");
         }
     }
 }

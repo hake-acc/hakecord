@@ -6461,7 +6461,7 @@ Discord에 대해 더 알고 싶으신가요?"</string>
     <string name="notification_reply_failed">{recipient} 님에게 답장 실패함</string>
     <string name="notification_reply_success">{recipient} 님에게 답장함</string>
     <string name="notification_settings">알림 설정</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">누군가 플레이 중</string>
     <string name="notifications">알림</string>
     <string name="notifications_muted">알림, 소리 꺼짐</string>

@@ -6441,7 +6441,7 @@ tin nhắn nào được ghim."</string>
     <string name="notification_reply_failed">Không thể trả lời {recipient}</string>
     <string name="notification_reply_success">Đã trả lời cho {recipient}</string>
     <string name="notification_settings">Cài đặt thông báo</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Ai đó đang bắt đầu chơi</string>
     <string name="notifications">Các Thông Báo</string>
     <string name="notifications_muted">Thông báo, đã tắt âm</string>

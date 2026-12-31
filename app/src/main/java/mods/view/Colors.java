@@ -138,8 +138,8 @@ public class Colors {
     static int getDefaultEditedColor() {
         return Color.parseColor(
                 ThemingTools.isDarkModeOn()
-                        ? "#ff72767d" // color/primary_dark_400
-                        : "#ff747f8d" // color/primary_light_500
+                        ? "#ff707378" // color/primary_dark_400
+                        : "#ff6e7178" // color/primary_light_500
         );
     }
 
@@ -168,19 +168,20 @@ public class Colors {
     }
 
     public static int getBarBackground() {
-        return Color.parseColor(ThemingTools.isDarkModeOn() ? "#ff28292c" : "#ff999999");
+        return Color.parseColor(ThemingTools.isDarkModeOn() ? "#ff1e1f22" : "#fff4f4f5");
     }
 
     public static int getThemeBackground() {
-        return Color.parseColor(ThemingTools.isDarkModeOn() ? "#ff2f3136" : "#ffffffff");
+        // Bluecord settings dialogs/popups always use the clean dark surface
+        return Color.parseColor("#ff18191c");
     }
 
     public static int getDialogTextColor() {
-        return Color.parseColor("#eeeeee");
+        return Color.parseColor("#fff2f3f4");
     }
 
     public static int getDialogHintTextColor() {
-        return Color.parseColor("#cccccc");
+        return Color.parseColor("#ffa0a3a7");
     }
 
     public static int getNavigationBarColor() {
@@ -190,7 +191,7 @@ public class Colors {
             case ModelUserSettings.THEME_PURE_EVIL:
                 return Color.BLACK;
             default:
-                return Color.parseColor("#ff2f3136");
+                return Color.parseColor("#ff18191c");
         }
     }
 }

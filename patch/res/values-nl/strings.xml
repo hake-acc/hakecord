@@ -6459,7 +6459,7 @@ vastgepinde berichten, althans nog niet."</string>
     <string name="notification_reply_failed">Niet gelukt om te antwoorden op {recipient}</string>
     <string name="notification_reply_success">Geantwoord op {recipient}</string>
     <string name="notification_settings">Meldinginstellingen</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Iemand speelt nu</string>
     <string name="notifications">Meldingen</string>
     <string name="notifications_muted">Meldingen, gedempt</string>

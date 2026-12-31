@@ -6441,7 +6441,7 @@ jokių prisegtų žinučių… Kol kas."</string>
     <string name="notification_reply_failed">Nepavyko atsakyti {recipient}</string>
     <string name="notification_reply_success">Atsakė į {recipient}</string>
     <string name="notification_settings">Pranešimų Nustatymai</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Kažkas Žaidžia</string>
     <string name="notifications">Pranešimai</string>
     <string name="notifications_muted">Pranešimai, nutildyti</string>

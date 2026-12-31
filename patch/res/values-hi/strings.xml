@@ -6440,7 +6440,7 @@ Discord के बारे में और ज़्यादा जानन�
     <string name="notification_reply_failed">{recipient} को जवाब नहीं दे पाए</string>
     <string name="notification_reply_success">{recipient} को जवाब दिया गया</string>
     <string name="notification_settings">नोटिफिकेशन सेटिंग</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">"कोई खेल रहा है'"</string>
     <string name="notifications">नोटिफिकेशन</string>
     <string name="notifications_muted">नोटिफिकेशन, म्यूट किए गए</string>

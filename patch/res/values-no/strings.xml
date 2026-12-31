@@ -6283,7 +6283,7 @@ ingen festede meldinger … enda."</string>
     <string name="notification_reply_failed">Kunne ikke svare på {recipient}</string>
     <string name="notification_reply_success">Svarte på {recipient}</string>
     <string name="notification_settings">Varslingsinnstillinger</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Noen spiller</string>
     <string name="notifications">Varsler</string>
     <string name="notifications_muted">Varslinger er dempet</string>

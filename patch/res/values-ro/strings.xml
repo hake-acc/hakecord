@@ -6441,7 +6441,7 @@ niciun mesaj fixat.. încă."</string>
     <string name="notification_reply_failed">Nu s-a putut trimite un răspuns către {recipient}</string>
     <string name="notification_reply_success">Răspuns trimis către {recipient}</string>
     <string name="notification_settings">Setări de notificare</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Cineva se joacă</string>
     <string name="notifications">Notificări</string>
     <string name="notifications_muted">Notificări, amuțite</string>

@@ -6441,7 +6441,7 @@
     <string name="notification_reply_failed">Неуспешен отговор на {recipient}</string>
     <string name="notification_reply_success">Отговори на {recipient}</string>
     <string name="notification_settings">Настройки за известията</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">Някой играе</string>
     <string name="notifications">Известия</string>
     <string name="notifications_muted">Известия, заглушени</string>

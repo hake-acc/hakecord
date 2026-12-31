@@ -2421,11 +2421,11 @@ Disabling sync will perform the selected expired membership behavior as if all m
     <string name="disconnect_other">Disconnect</string>
     <string name="disconnect_self">Disconnect</string>
     <string name="disconnect_user_success">User has been disconnected from voice.</string>
-    <string name="discord">Bluecord</string>
+    <string name="discord">Hakecord</string>
     <string name="discord_desc_long">Join over 100 million people who use Discord to talk and hang out with communities and friends.</string>
     <string name="discord_desc_short">Imagine a place</string>
     <string name="discord_gg">discord.gg/</string>
-    <string name="discord_name">Bluecord</string>
+    <string name="discord_name">Hakecord</string>
     <string name="discord_rich_presence">Discord Rich Presence</string>
     <string name="discord_u_coming_soon_to_mobile">Coming soon to mobile! For now, head over to desktop to access Student Hubs</string>
     <string name="discover">Discover</string>
@@ -7258,7 +7258,7 @@ Well, it looks like Discord is not detecting any input from your mic. Let's fix 
     <string name="notification_reply_failed">Failed to reply to {recipient}</string>
     <string name="notification_reply_success">Replied to {recipient}</string>
     <string name="notification_settings">Notification Settings</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">"Somebody Playin'"</string>
     <string name="notifications">Notifications</string>
     <string name="notifications_muted">Notifications, muted</string>

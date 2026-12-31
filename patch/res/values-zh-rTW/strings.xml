@@ -6440,7 +6440,7 @@
     <string name="notification_reply_failed">未回覆給 {recipient}</string>
     <string name="notification_reply_success">已回覆給 {recipient}</string>
     <string name="notification_settings">通知設定</string>
-    <string name="notification_title_discord">Bluecord</string>
+    <string name="notification_title_discord">Hakecord</string>
     <string name="notification_title_start_game">有人在玩喔</string>
     <string name="notifications">通知</string>
     <string name="notifications_muted">已將通知設為靜音</string>

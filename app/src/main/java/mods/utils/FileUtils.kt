@@ -35,7 +35,13 @@ object FileUtils {
             } else {
                 Environment.getExternalStorageDirectory()
             }
-            return File(base, "Bluecord").apply { mkdirs() }
+            val newDir = File(base, "Hakecord")
+            val oldDir = File(base, "Bluecord")
+            if (oldDir.exists() && !newDir.exists()) {
+                // Keep existing deleted/edited message archives after the rebrand.
+                oldDir.renameTo(newDir)
+            }
+            return newDir.apply { mkdirs() }
         }
 
     @JvmStatic
