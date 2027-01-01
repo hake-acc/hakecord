@@ -5451,6 +5451,9 @@ public final class R {
         public static final int bluecord_logo_big = 0x7f080752;
         public static final int blue_toast_drawable = 0x7f080753;
         public static final int blue_drawable_voice_message_view = 0x7f080754;
+        public static final int hake_background = 0x7f080755;
+        public static final int hake_banner = 0x7f080756;
+        public static final int hake_icon_bg = 0x7f080757;
     }
 
     public static final class font {

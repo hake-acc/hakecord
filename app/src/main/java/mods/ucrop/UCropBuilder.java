@@ -69,12 +69,12 @@ public class UCropBuilder {
     private void setBaseOptions() {
         setCompressionQuality(95);
         setCompressionFormat(Bitmap.CompressFormat.JPEG);
-        setActiveControlsWidgetColor(Color.parseColor("#ff66a3a3"));
-        setLogoColor(Color.parseColor("#ff8b8e93"));
-        setStatusBarColor(Color.parseColor("#ff18191c"));
-        setToolbarColor(Color.parseColor("#ff18191c"));
-        setToolbarWidgetColor(Color.parseColor("#fff2f3f4"));
-        setRootViewBackgroundColor(Color.parseColor("#ff0e0f11"));
+        setActiveControlsWidgetColor(Color.parseColor("#ff3d8cff"));
+        setLogoColor(Color.parseColor("#ff8fa8c9"));
+        setStatusBarColor(Color.parseColor("#ff0f1725"));
+        setToolbarColor(Color.parseColor("#ff0f1725"));
+        setToolbarWidgetColor(Color.parseColor("#fff1f5fb"));
+        setRootViewBackgroundColor(Color.parseColor("#ff0b1320"));
         setImageToCropBoundsAnimDuration(1000 / 60 * 12);
         setShowCropGrid(false);
     }

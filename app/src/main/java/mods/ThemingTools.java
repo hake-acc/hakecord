@@ -83,7 +83,7 @@ public class ThemingTools {
     private static final String TAG = ThemingTools.class.getSimpleName();
 
     private static Typeface typeface;
-    public static final int KIK_BLUE_COLOR = Color.parseColor("#ff66a3a3");
+    public static final int KIK_BLUE_COLOR = Color.parseColor("#ff3d8cff");
 
     public static void init(Activity activity) {
         BluecordSmaliVerifier.verifyProblematicClasses();
@@ -313,8 +313,8 @@ public class ThemingTools {
         if (text.toString().equalsIgnoreCase("Welcome To Hakecord")) {
             ValueAnimator va = new ValueAnimator();
             va.setIntValues(
-                    Color.parseColor("#357c7c"),
-                    Color.parseColor("#66a3a3")
+                    Color.parseColor("#3d8cff"),
+                    Color.parseColor("#ff9fc0")
             );
             va.setEvaluator(new ArgbEvaluator());
             va.addUpdateListener(animation -> tv.setTextColor((Integer) animation.getAnimatedValue()));

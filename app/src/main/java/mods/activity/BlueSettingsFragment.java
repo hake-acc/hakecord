@@ -96,8 +96,8 @@ public class BlueSettingsFragment extends PreferenceFragment {
         if (v != null && v.getParent() != null) {
             v.setBackgroundColor(Colors.getThemeBackground());
 
-            int primaryText = Color.parseColor("#fff2f3f4");
-            int dividerColor = Color.parseColor("#ff26282b");
+            int primaryText = Color.parseColor("#fff1f5fb");
+            int dividerColor = Color.parseColor("#ff24354d");
             float density = getResources().getDisplayMetrics().density;
             int dividerHeight = Math.max(1, Math.round(density));
 
@@ -108,7 +108,7 @@ public class BlueSettingsFragment extends PreferenceFragment {
             actionBar.setTitleTextColor(primaryText);
             ImageView backButton = actionBar.getBackButtonView();
 
-            actionBar.setBackgroundColor(Color.parseColor("#ff18191c"));
+            actionBar.setBackgroundColor(Color.parseColor("#ff132238"));
             backButton.setColorFilter(primaryText);
 
             toolBarContainer.addView(actionBar);

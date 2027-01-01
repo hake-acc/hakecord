@@ -11,7 +11,7 @@
         android:paddingBottom="8.0dip"
         android:gravity="start|center_vertical"
         android:textSize="12.0sp"
-        android:textColor="#ff8b8e93"
+        android:textColor="#ff8fa8c9"
         android:textAllCaps="true"
         android:letterSpacing="0.06"
         android:fontFamily="sans-serif-medium"

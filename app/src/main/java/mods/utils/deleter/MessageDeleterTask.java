@@ -324,7 +324,7 @@ public class MessageDeleterTask {
                     this.builder.setContentTitle("Deleting messages...")
                             .setContentText(this.deleteCount + " / " + this.deleteTotal)
                             .setProgress(this.deleteTotal, this.deleteCount, false)
-                            .setSmallIcon(R.drawable.bluecord_logo_big);
+                            .setSmallIcon(R.drawable.ic_notification_24dp);
 
                     Notifications.showNotification(NOTIFICATIONS_DELETE_TASK_ID, this.builder.build());
 

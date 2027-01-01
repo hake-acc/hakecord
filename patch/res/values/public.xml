@@ -5418,6 +5418,9 @@
     <public type="drawable" name="bluecord_logo_big" id="0x7f080752" />
     <public type="drawable" name="blue_toast_drawable" id="0x7f080753" />
     <public type="drawable" name="blue_drawable_voice_message_view" id="0x7f080754" />
+    <public type="drawable" name="hake_background" id="0x7f080755" />
+    <public type="drawable" name="hake_banner" id="0x7f080756" />
+    <public type="drawable" name="hake_icon_bg" id="0x7f080757" />
 	
     <public type="font" name="ginto_bold" id="0x7f090000" />
     <public type="font" name="ginto_medium" id="0x7f090001" />
