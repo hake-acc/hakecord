@@ -87,22 +87,24 @@ public class ThemingTools {
     public static final int KIK_BLUE_COLOR = Color.parseColor("#ff3d8cff");
 
     public static void init(Activity activity) {
-        BluecordSmaliVerifier.verifyProblematicClasses();
-        Prefs.migrateLegacyPrefs();
-        Colors.init();
-        QuickAccessPrefs.reload();
-        AuthenticationUtils.pushTokenToDiscord();
-        EventTracker.flushEvents();
-        setupExperiments();
-        setupWindowColors(activity);
+        try { BluecordSmaliVerifier.verifyProblematicClasses(); } catch (Throwable e) { LogUtils.log(TAG, "verifyProblematicClasses failed", e); }
+        try { Prefs.migrateLegacyPrefs(); } catch (Throwable e) { LogUtils.log(TAG, "migrateLegacyPrefs failed", e); }
+        try { Colors.init(); } catch (Throwable e) { LogUtils.log(TAG, "Colors init failed", e); }
+        try { QuickAccessPrefs.reload(); } catch (Throwable e) { LogUtils.log(TAG, "reload quick prefs failed", e); }
+        try { AuthenticationUtils.pushTokenToDiscord(); } catch (Throwable e) { LogUtils.log(TAG, "pushTokenToDiscord failed", e); }
+        try { EventTracker.flushEvents(); } catch (Throwable e) { LogUtils.log(TAG, "flushEvents failed", e); }
+        try { setupExperiments(); } catch (Throwable e) { LogUtils.log(TAG, "setupExperiments failed", e); }
+        try { setupWindowColors(activity); } catch (Throwable e) { LogUtils.log(TAG, "setupWindowColors failed", e); }
 
-        if (Prefs.getBoolean(PreferenceKeys.WAS_TOKEN_LOGIN, false)) {
-            ToastUtil.customToast(activity, "Token login was successful");
-            Prefs.setBoolean(PreferenceKeys.WAS_TOKEN_LOGIN, false);
-        }
-        typeface = CustomFont.load();
-        HeadphoneUnpluggedReceiver.setup(App.app);
-        CacheUtils.clearBluecordCache();
+        try {
+            if (Prefs.getBoolean(PreferenceKeys.WAS_TOKEN_LOGIN, false)) {
+                ToastUtil.customToast(activity, "Token login was successful");
+                Prefs.setBoolean(PreferenceKeys.WAS_TOKEN_LOGIN, false);
+            }
+        } catch (Throwable e) { LogUtils.log(TAG, "token login toast failed", e); }
+        try { typeface = CustomFont.load(); } catch (Throwable e) { LogUtils.log(TAG, "loading custom font failed", e); }
+        try { HeadphoneUnpluggedReceiver.setup(DiscordTools.getApp()); } catch (Throwable e) { LogUtils.log(TAG, "headphone receiver failed", e); }
+        try { CacheUtils.clearBluecordCache(); } catch (Throwable e) { LogUtils.log(TAG, "clear cache failed", e); }
     }
 
     private static void setupWindowColors(Activity activity) {

@@ -2,32 +2,32 @@ package mods.constants;
 
 public final class ColorPickerConstants {
 
-    public static final int ATTR_ALPHA_SLIDER = 0x7f040760;
-    public static final int ATTR_LIGHTNESS_SLIDER = 0x7f040761;
-    public static final int ATTR_BORDER = 0x7f040762;
-    public static final int ATTR_DENSITY = 0x7f040763;
-    public static final int ATTR_INITIAL_COLOR = 0x7f040764;
-    public static final int ATTR_WHEEL_TYPE = 0x7f040765;
-    public static final int ATTR_LIGHTNESS_SLIDER_VIEW = 0x7f040766;
-    public static final int ATTR_ALPHA_SLIDER_VIEW = 0x7f040767;
-    public static final int ATTR_PICKER_COLOR_EDIT = 0x7f040768;
-    public static final int ATTR_PICKER_ET_COLOR = 0x7f040769;
-    public static final int ATTR_PICKER_TITLE = 0x7f04076a;
-    public static final int ATTR_BUTTON_OK = 0x7f04076b;
-    public static final int ATTR_BUTTON_CANCEL = 0x7f04076c;
-    public static final int ATTR_IN_VERTICAL_ORIENTATION = 0x7f04076d;
+    public static final int ATTR_ALPHA_SLIDER = 0x7f040174;
+    public static final int ATTR_LIGHTNESS_SLIDER = 0x7f040188;
+    public static final int ATTR_BORDER = 0x7f040176;
+    public static final int ATTR_DENSITY = 0x7f040178;
+    public static final int ATTR_INITIAL_COLOR = 0x7f040185;
+    public static final int ATTR_WHEEL_TYPE = 0x7f0401b5;
+    public static final int ATTR_LIGHTNESS_SLIDER_VIEW = 0x7f04018b;
+    public static final int ATTR_ALPHA_SLIDER_VIEW = 0x7f040175;
+    public static final int ATTR_PICKER_COLOR_EDIT = 0x7f0401a1;
+    public static final int ATTR_PICKER_ET_COLOR = 0x7f0401a2;
+    public static final int ATTR_PICKER_TITLE = 0x7f0401a5;
+    public static final int ATTR_BUTTON_OK = 0x7f04019c;
+    public static final int ATTR_BUTTON_CANCEL = 0x7f04019b;
+    public static final int ATTR_IN_VERTICAL_ORIENTATION = 0x7f04017a;
 
     // layout/blue_color_edit
-    public static final int LAYOUT_COLOR_EDIT = 0x7f0d0403;
+    public static final int LAYOUT_COLOR_EDIT = 0x7f0d0007;
 
     // layout/blue_color_preview
-    public static final int LAYOUT_COLOR_PREVIEW = 0x7f0d0404;
+    public static final int LAYOUT_COLOR_PREVIEW = 0x7f0d0025;
 
     // layout/blue_color_selector
-    public static final int LAYOUT_COLOR_SELECTOR = 0x7f0d0405;
+    public static final int LAYOUT_COLOR_SELECTOR = 0x7f0d0028;
 
     // layout/blue_color_widget
-    public static final int LAYOUT_COLOR_WIDGET = 0x7f0d0406;
+    public static final int LAYOUT_COLOR_WIDGET = 0x7f0d0029;
 
     public static int[] getDeclaredPickerAttributes() {
         return new int[]{

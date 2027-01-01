@@ -43,19 +43,25 @@ object DiscordTools {
 
     @JvmStatic
     val app: Application
-        get() = App.app ?: ApplicationProvider.INSTANCE.get()
+        get() = HakecordInit.getApp()
+            ?: App.app
+            ?: ApplicationProvider.INSTANCE.get()
 
     @JvmStatic
     val context: Context
-        get() = App.app ?: try {
-            ApplicationProvider.INSTANCE.get()
-        } catch (ignore: Throwable) {
-            // If we get here, we were likely launched from Firebase, as it has the highest init order.
-            // Try to get the context from there.
-            requireNotNull(FirebaseInitProvider.context) {
-                "Could not get context from anywhere!"
-            }
-        }
+        get() = HakecordInit.getApp()
+            ?: App.app
+            ?: try {
+                ApplicationProvider.INSTANCE.get()
+            } catch (ignore: Throwable) {
+                null
+            } ?: try {
+                // If we get here, we were likely launched from Firebase, as it has the highest init order.
+                // Try to get the context from there.
+                FirebaseInitProvider.context
+            } catch (ignore: Throwable) {
+                null
+            } ?: throw IllegalStateException("Could not get context from anywhere!")
 
     @JvmStatic
     val Context.extractActivity: Activity?

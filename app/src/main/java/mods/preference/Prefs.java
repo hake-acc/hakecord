@@ -18,10 +18,21 @@ import mods.utils.LogUtils;
 public class Prefs {
 
     @SuppressWarnings("deprecation")
-    private static final SharedPreferences sp =
-            PreferenceManager.getDefaultSharedPreferences(DiscordTools.getContext());
+    private static volatile SharedPreferences sp;
 
-    public static SharedPreferences getPreferences() { return sp; }
+    public static SharedPreferences getPreferences() {
+        SharedPreferences prefs = sp;
+        if (prefs == null) {
+            synchronized (Prefs.class) {
+                prefs = sp;
+                if (prefs == null) {
+                    prefs = PreferenceManager.getDefaultSharedPreferences(DiscordTools.getContext());
+                    sp = prefs;
+                }
+            }
+        }
+        return prefs;
+    }
 
     public static boolean getBoolean(String key, boolean defValue) {
         return getPreferences().getBoolean(key, defValue);
@@ -112,8 +123,16 @@ public class Prefs {
     }
 
     public static SharedPreferences getDurablePrefs() {
-        SharedPreferencesProvider.INSTANCE.init(DiscordTools.getContext());
-        return SharedPreferencesProvider.INSTANCE.getPrefsSessionDurable();
+        try {
+            SharedPreferencesProvider.INSTANCE.init(DiscordTools.getContext());
+            SharedPreferences durable = SharedPreferencesProvider.INSTANCE.getPrefsSessionDurable();
+            if (durable != null) {
+                return durable;
+            }
+        } catch (Throwable e) {
+            LogUtils.logException(e);
+        }
+        return getByName("STORE_SESSION_DURABLE");
     }
 
     // Some legacy keys are marked as deprecated and are migrated in this method

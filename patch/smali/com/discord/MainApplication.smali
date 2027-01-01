@@ -918,6 +918,8 @@
 
     invoke-super {p0}, Landroid/app/Application;->onCreate()V
 
+    invoke-static {p0}, Lmods/HakecordInit;->init(Landroid/content/Context;)V
+
     invoke-static {}, Lmods/activity/CrashHandler;->setup()V
 
     sget-object v0, Lcom/discord/tti_manager/TTIModule;->Companion:Lkl/n;
