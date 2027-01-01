@@ -9,7 +9,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 
 import java.io.File;
@@ -31,7 +30,7 @@ import mods.utils.ToastUtil;
 import mods.view.Colors;
 
 @SuppressWarnings("unused")
-public class BlueSettingsActivity extends AppCompatActivity implements SharedPreferences.OnSharedPreferenceChangeListener {
+public class BlueSettingsActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     public static final int CODE_REQUEST_CROP = 6000;
     public static final int CODE_RESULT_ERROR = 6001;
@@ -71,9 +70,8 @@ public class BlueSettingsActivity extends AppCompatActivity implements SharedPre
 
     @Override
     protected void onCreate(Bundle bundle) {
-        super.onCreate(bundle);
-
         setTheme(AntiDiscordRebrand.isEnabled() ? com.bluecord.R.style.PrefsTheme_NoRebrand : com.bluecord.R.style.PrefsTheme);
+        super.onCreate(bundle);
 
         Prefs.getPreferences().registerOnSharedPreferenceChangeListener(this);
 
@@ -84,9 +82,19 @@ public class BlueSettingsActivity extends AppCompatActivity implements SharedPre
         needsActivityRefresh = false;
         needsFragmentRefresh = false;
 
-        BlueSettingsFragment fragment = new BlueSettingsFragment();
-        fragment.setArguments(getIntent().getExtras());
-        getFragmentManager().beginTransaction().replace(android.R.id.content, fragment, BlueSettingsFragment.FRAGMENT_TAG).commit();
+        try {
+            BlueSettingsFragment fragment = new BlueSettingsFragment();
+            fragment.setArguments(getIntent().getExtras());
+            getFragmentManager().beginTransaction().replace(android.R.id.content, fragment, BlueSettingsFragment.FRAGMENT_TAG).commitNow();
+        } catch (Throwable t) {
+            LogUtils.log("BlueSettingsActivity", "failed to show settings", t);
+            android.widget.TextView error = new android.widget.TextView(this);
+            error.setText("Hakecord settings failed to load:\n" + t);
+            error.setTextColor(0xfff1f5fb);
+            error.setPadding(48, 96, 48, 48);
+            error.setTextSize(14f);
+            setContentView(error);
+        }
     }
 
     @Override

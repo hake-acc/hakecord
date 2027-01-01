@@ -6454,7 +6454,7 @@
         <item name="roundAsCircle">true</item>
 		<item name="roundedCornerRadius">0dp</item>
     </style>
-    <style name="PrefsTheme" parent="@style/Theme.AppCompat.NoActionBar">
+    <style name="PrefsTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:textColorPrimary">#fff1f5fb</item>
         <item name="android:textColorSecondary">#ff9fb0c9</item>
         <item name="android:windowBackground">#ff0f1725</item>
@@ -6472,7 +6472,7 @@
         <item name="colorPrimaryDivider">@android:color/transparent</item>
         <item name="colorTabsDivider">@android:color/transparent</item>
     </style>
-	<style name="PrefsTheme.NoRebrand" parent="@style/Theme.AppCompat.NoActionBar">
+	<style name="PrefsTheme.NoRebrand" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:textColorPrimary">#fff1f5fb</item>
         <item name="android:textColorSecondary">#ff9fb0c9</item>
         <item name="android:windowBackground">#ff0f1725</item>
