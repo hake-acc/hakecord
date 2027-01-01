@@ -19,6 +19,7 @@ import android.widget.ImageView;
 import mods.activity.BlueSettingsActivity;
 import mods.preference.Prefs;
 import mods.preference.QuickAccessPrefs;
+import mods.rn.HakeRNHooks;
 import mods.utils.LogUtils;
 import mods.view.Colors;
 
@@ -94,6 +95,12 @@ public final class HakecordInit {
             ThemingTools.init(activity);
         } catch (Throwable e) {
             LogUtils.log(TAG, "ThemingTools init failed", e);
+        }
+
+        try {
+            HakeRNHooks.applyActivityBackground(activity);
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "applyActivityBackground failed", e);
         }
 
         if (Build.VERSION.SDK_INT >= 21) {

@@ -49,6 +49,12 @@ public class StoragePermissionUtils {
     public static boolean needsRestartForKey(String key) {
         if (StringUtils.isEmpty(key)) return false;
         return PreferenceKeys.BACKGROUND_MODE.equals(key) ||
+                PreferenceKeys.BACKGROUND_COLOR.equals(key) ||
+                PreferenceKeys.BACKGROUND_PATH.equals(key) ||
+                PreferenceKeys.BACKGROUND_BLUR.equals(key) ||
+                PreferenceKeys.BACKGROUND_BLUR_LEVEL.equals(key) ||
+                PreferenceKeys.CUSTOM_FONT.equals(key) ||
+                PreferenceKeys.CUSTOM_FONT_PATH.equals(key) ||
                 PreferenceKeys.SNI_CHECK_BYPASS.equals(key);
     }
 }

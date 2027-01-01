@@ -38,33 +38,37 @@ public class ColorPicker extends ColorPickerPreference {
     protected void onClick() {
         final Context context = getContext();
 
+        boolean isBackgroundColor = PreferenceKeys.BACKGROUND_COLOR.equals(key);
         boolean customMessageColors = "Custom Colors".equals(Prefs.getString(PreferenceKeys.COLOR_MODE, "Default"));
         boolean customAuthorColors = Prefs.getBoolean(PreferenceKeys.COLOR_AUTHORS_ENABLE, false);
 
-        if (!customAuthorColors) {
-            if (key.equals(PreferenceKeys.COLOR_AUTHORS_INCOMING) || key.equals(PreferenceKeys.COLOR_AUTHORS_OUTGOING)) {
-                Dialogs.basicAlert(context, "Hold Up!", "Please enable the \"Custom Message Name Colors\" option above before setting custom author colors!");
+        if (!isBackgroundColor) {
+            if (!customAuthorColors) {
+                if (key.equals(PreferenceKeys.COLOR_AUTHORS_INCOMING) || key.equals(PreferenceKeys.COLOR_AUTHORS_OUTGOING)) {
+                    Dialogs.basicAlert(context, "Hold Up!", "Please enable the \"Custom Message Name Colors\" option above before setting custom author colors!");
+                    return;
+                }
+            }
+
+            if (!customMessageColors) {
+                Dialogs.basicAlert(context, "Hold Up!", "Please enable the \"Custom Colors\" option in the Text Color Mode menu before setting custom colors!");
                 return;
             }
         }
 
-        if (!customMessageColors) {
-            Dialogs.basicAlert(context, "Hold Up!", "Please enable the \"Custom Colors\" option in the Text Color Mode menu before setting custom colors!");
-        } else {
-            ColorPickerDialogBuilder.with(context)
-                    .setTitle(title)
-                    .initialColor(selectedColor)
-                    .wheelType(ColorPickerView.WHEEL_TYPE.CIRCLE)
-                    .density(density)
-                    .showColorEdit(true)
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("OK", (dialogInterface, selectedColor, numArr) -> {
-                        setValue(selectedColor);
-                        Prefs.setInt(key, selectedColor);
-                        ToastUtil.customToast(DiscordTools.getActivity(context), "Color changed");
-                    })
-                    .build()
-                    .show();
-        }
+        ColorPickerDialogBuilder.with(context)
+                .setTitle(title)
+                .initialColor(selectedColor)
+                .wheelType(ColorPickerView.WHEEL_TYPE.CIRCLE)
+                .density(density)
+                .showColorEdit(true)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("OK", (dialogInterface, selectedColor, numArr) -> {
+                    setValue(selectedColor);
+                    Prefs.setInt(key, selectedColor);
+                    ToastUtil.customToast(DiscordTools.getActivity(context), "Color changed");
+                })
+                .build()
+                .show();
     }
 }
