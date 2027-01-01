@@ -25,7 +25,7 @@
     <SwitchPreference android:title="Media Spoilers" android:key="image.spoilers" android:summary="Media you send will automatically be turned into spoilers" />
     <SwitchPreference android:title="Always Show Embed Links" android:key="always.show.embed.links" android:summary="Always show the URL link on messages with embeds" />
     <SwitchPreference android:title="Always Disable Reply Mentions" android:key="disable.reply.mentions" android:summary="When enabled, the mention option when replying to another message is always off by default" />
-    <SwitchPreference android:title="Reveal Hidden Channels" android:key="reveal.hidden" android:summary="Hidden channels in guilds will be shown with the name and include &quot;(HIDDEN)&quot;\nNOTE: YOU CANNOT, AND NEVER WILL BE ABLE TO READ OR SEND MESSAGES IN HIDDEN CHANNELS!" />
+    <SwitchPreference android:title="Reveal Hidden Channels (Archived)" android:key="reveal.hidden" android:summary="Archived: Discord fixed hidden channel previews, so this feature may no longer show hidden channel names.\n\nPreviously: hidden channels were shown with the name and &quot;(HIDDEN)&quot;.\nNOTE: YOU CANNOT, AND NEVER WILL BE ABLE TO READ OR SEND MESSAGES IN HIDDEN CHANNELS!" />
     <SwitchPreference android:title="Reveal Spoiler Messages" android:key="reveal.spoilers" android:summary="Messages containing spoilers will automatically be revealed (including spoilers you send)" />
     <SwitchPreference android:title="Hide Pronouns" android:key="blue.hide.pronouns" android:summary="Hide pronouns of users on their profile sheets" />
     <SwitchPreference android:title="Exact Timestamps" android:key="exact.timestamps" android:summary="Shows exact date and time on every message" />

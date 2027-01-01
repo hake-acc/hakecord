@@ -1,5 +1,5 @@
 !!brut.androlib.meta.MetaInfo
-apkFileName: Hakecord 2.2 (126.21 - Stable).apk
+apkFileName: Hakecord 1.0.0 (126.21 - Stable).apk
 compressionType: false
 doNotCompress:
 - resources.arsc
@@ -860,5 +860,5 @@ usesFramework:
   tag: null
 version: 2.6.1
 versionInfo:
-  versionCode: '27400'
-  versionName: 2.7.4
+  versionCode: '1000000'
+  versionName: 1.0.0

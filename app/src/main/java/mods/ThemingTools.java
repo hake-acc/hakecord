@@ -57,6 +57,7 @@ import java.util.Map;
 import b.f.g.f.a;
 import b.f.g.f.c;
 import mods.audio.view.player.headphone.HeadphoneUnpluggedReceiver;
+import mods.constants.Constants;
 import mods.constants.PreferenceKeys;
 import mods.constants.URLConstants;
 import mods.events.EventTracker;
@@ -479,7 +480,11 @@ public class ThemingTools {
         sb.setSpan(new URLSpan(getGithubUrl(isGithubInstalled())), pos, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         sb.append(')');
 
-        sb.append(String.format("\nBased on Discord %s (%s)\n~Made with love by Blue~", pi.versionName, pi.versionCode));
+        sb.append(String.format(
+                "\nBased on Discord %s (%s)\n~Based on Bluecord by Blue~",
+                Constants.DISCORD_VERSION_NAME,
+                Constants.DISCORD_VERSION_CODE
+        ));
         sb.setSpan(new RelativeSizeSpan(0.85f), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
         tv.setText(sb);

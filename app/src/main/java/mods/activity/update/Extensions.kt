@@ -15,5 +15,5 @@ val UpdateInfo.hasUpdate: Boolean
         fileUrl.startsWith("https://") &&
         homePageUrl.startsWith("https://") &&
         newVersionCode > Constants.VERSION_CODE &&
-        fileSha384Hash.length == 96
+        (fileSha384Hash.length == 64 || fileSha384Hash.length == 96)
     }.getOrElse { false }

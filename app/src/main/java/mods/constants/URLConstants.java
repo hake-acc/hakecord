@@ -12,6 +12,11 @@ import mods.activity.update.ServerConfigStorage;
 public final class URLConstants {
 
     public static final String GIT_REPO_URL = "https://github.com/hake-acc/hakecord";
+    public static final String GITHUB_RELEASES_URL = GIT_REPO_URL + "/releases";
+    public static final String GITHUB_LATEST_RELEASE_URL = GITHUB_RELEASES_URL + "/latest";
+    public static final String GITHUB_ISSUES_URL = GIT_REPO_URL + "/issues";
+    public static final String GITHUB_API_LATEST_RELEASE_URL =
+            "https://api.github.com/repos/hake-acc/hakecord/releases/latest";
 
     public static final boolean IS_BETA =
             DiscordTools.getContext()

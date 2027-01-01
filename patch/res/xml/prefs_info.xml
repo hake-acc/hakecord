@@ -2,17 +2,18 @@
 <PreferenceScreen android:title="Update + Info" android:key=""
         xmlns:android="http://schemas.android.com/apk/res/android">
     <mods.activity.update.UpdatePreference android:title="Check for Update" android:summary="" />
-    <mods.preference.HtmlDialogPreference android:title="Patch Notes" android:key="patch" android:summary="See what's changed and what's new!" />
-    <mods.preference.HtmlDialogPreference android:title="About Hakecord" android:key="about" android:summary="In-depth information and FAQ" />
-    <mods.preference.FeatureRequest android:title="Feature Request" android:key="request" android:summary="Have an idea (not related to Nitro) that you'd like to see added? Let me know here!" />
-    <mods.preference.HtmlDialogPreference android:title="Donate" android:key="donate" android:summary="Support the Hakecord project" />
-    <Preference android:title="Official Website">
+    <mods.preference.SimpleDialogPreference android:title="Patch Notes" android:summary="See what's changed in Hakecord 1.0.0" android:dialogTitle="Hakecord 1.0.0" android:dialogMessage="Hakecord 1.0.0\n\n- Hakecord is now its own app (com.hakecord) and installs alongside Bluecord.\n- New Hakecord icon, mascot, banner, background, and blue/ice/blush theme.\n- Updates now come from the Hakecord GitHub Releases page instead of Bluecord's servers.\n- Patch Notes, About, Support, and website links are now built into Hakecord.\n- Feature requests now open a GitHub issue.\n- Reveal Hidden Channels is marked archived because Discord fixed hidden channel previews.\n- Fixed credits showing the wrong Discord base version.\n- Fixed updater download handling and hash verification for GitHub release APKs." />
+    <mods.preference.SimpleDialogPreference android:title="About Hakecord" android:summary="In-depth information and FAQ" android:dialogTitle="About Hakecord" android:dialogMessage="Hakecord is a community continuation and reskin of Bluecord, built on Discord 126.21 - Stable.\n\nHakecord installs as its own app with package com.hakecord, so it can be installed alongside Bluecord and official Discord.\n\nSource code, releases, and bug reports:\nhttps://github.com/hake-acc/hakecord\n\nCredits: Original Bluecord by Blue, with Hakecord branding and updates." />
+    <mods.preference.FeatureRequest android:title="Feature Request" android:key="request" android:summary="Have an idea (not related to Nitro) that you'd like to see added? Open a GitHub issue!" />
+    <mods.preference.SimpleDialogPreference android:title="Support Hakecord" android:summary="Star, share, or report bugs on GitHub" android:dialogTitle="Support Hakecord" android:dialogMessage="Hakecord is free and community-driven.\n\nYou can support the project by starring the repository, sharing it with friends, reporting bugs, or contributing code on GitHub:\nhttps://github.com/hake-acc/hakecord" />
+    <Preference android:title="GitHub Repository" android:summary="View the Hakecord source code">
         <intent android:action="android.intent.action.VIEW" android:data="https://github.com/hake-acc/hakecord" />
     </Preference>
-    <mods.preference.OpenLink android:title="Official Discord Server" android:summary="Check here for updates to the project!" android:key="discord_server" />
-    <Preference android:title="Official YouTube Channel" android:summary="Check here for new videos!">
-        <intent android:action="android.intent.action.VIEW" android:data="https://www.youtube.com/channel/UCXc1YJqHqwi8psfYynTFLGA" />
+    <Preference android:title="Latest Release" android:summary="Download the newest Hakecord APK">
+        <intent android:action="android.intent.action.VIEW" android:data="https://github.com/hake-acc/hakecord/releases/latest" />
     </Preference>
-    <mods.preference.OpenLink android:title="Source Code" android:summary="View the source code of Hakecord on GitHub" android:key="bluecord_source" />
+    <Preference android:title="Report a Bug" android:summary="Open an issue on GitHub">
+        <intent android:action="android.intent.action.VIEW" android:data="https://github.com/hake-acc/hakecord/issues" />
+    </Preference>
     <mods.preference.EmptyPreference android:title="Hakecord made with love by Blue\nhttps://github.com/hake-acc/hakecord" />
 </PreferenceScreen>

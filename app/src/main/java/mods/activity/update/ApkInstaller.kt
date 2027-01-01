@@ -151,6 +151,7 @@ object ApkInstaller {
                 )
             }
 
+            val digestAlgorithm = if (sha384Hash.length == 64) "SHA-256" else "SHA-384"
             val file = File(FileUtils.apkDownloadDir, "$sha384Hash.apk")
             runCatching { if (file.exists()) file.delete() }
 
@@ -171,23 +172,27 @@ object ApkInstaller {
                             .build()
                     ).execute()
 
-                    // Server implementation notes:
-                    // - Server MUST be capable of handling range requests (nginx sendfile on, etc).
-                    // - Server MUST return 206 Partial Content for all range requests.
-                    // - Server SHOULD return a Content-Range header in a format like this (bytes 105184701-210354041/210354042), this enables download progress.
-                    //
-                    // This is crucial information that allows for resumable downloads, which is important
-                    // in a mobile environment due to the high likelihood of connection interruptions.
-                    if (response.code != 206) {
+                    // GitHub release downloads usually support range requests, but accept a
+                    // normal 200 response too (and restart from zero if that happens mid-download).
+                    val isPartial = response.code == 206
+                    if (response.code != 206 && response.code != 200) {
                         throw DownloadException(
                             "Download server returned unexpected response code ${response.code}, aborting download")
                     }
+                    if (!isPartial && marker > 0L) {
+                        LogUtils.log(TAG, "server restarted download from zero")
+                        runCatching { file.delete() }
+                        marker = 0L
+                    }
                     val contentLength = response.o.c("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                        ?: response.o.c("Content-Length")?.toLongOrNull()?.let {
+                            if (isPartial) it + marker else it
+                        }
 
                     response.p!!.use { body ->
                         networkCallback.bodyCloser.set(body)
                         body.c().u0().use { input ->
-                            FileOutputStream(file, true).use { os ->
+                            FileOutputStream(file, isPartial).use { os ->
                                 try {
                                     val buffer = ByteArray(131072)
                                     var read: Int
@@ -216,7 +221,7 @@ object ApkInstaller {
 
                     // Download completed, check integrity
                     handler.onProgress(100, "Verifying download...")
-                    val digest = MessageDigest.getInstance("SHA-384")
+                    val digest = MessageDigest.getInstance(digestAlgorithm)
                     FileInputStream(file).use { input ->
                         var read: Int
                         val buffer = ByteArray(16384)
@@ -226,7 +231,7 @@ object ApkInstaller {
                     }
                     val expectedHash = byteArrayToHexString(digest.digest())
                     if (expectedHash != sha384Hash) {
-                        throw DownloadException("SHA-384 hash mismatch on download. Let Blue know.\nClient: $expectedHash\nServer: $sha384Hash")
+                        throw DownloadException("$digestAlgorithm hash mismatch on download. Please retry or report this on GitHub.\nClient: $expectedHash\nServer: $sha384Hash")
                     }
 
                     // These flags cause signature verification to be performed against the APK.

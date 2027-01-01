@@ -55,8 +55,8 @@ class EventSink {
     fun putEvent(event: Event): Promise<Unit> {
         try {
             val config = ServerConfigStorage.loadNowOrNull()
-            if (config != null && !config.enableEvents) {
-                LogUtils.log(TAG, "dropping event, server indicates event logging is disabled")
+            if (config == null || !config.enableEvents) {
+                LogUtils.log(TAG, "dropping event, Hakecord event logging is disabled")
                 return Unit.asResolvedPromise()
             }
             val cv = ContentValues().apply { put("event_data", event.toJson()) }

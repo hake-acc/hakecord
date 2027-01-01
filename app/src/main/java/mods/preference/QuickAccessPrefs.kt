@@ -35,6 +35,8 @@ object QuickAccessPrefs {
     fun reload() {
         isAntiSpamEnabled = Prefs.getBoolean(ANTI_SPAM, false)
         isBetterStatusIndicatorEnabled = Prefs.getBoolean(BETTER_STATUS_INDICATOR, false)
+        // Archived: Discord fixed hidden channel previews, but keep the toggle working
+        // for users who still find it useful on the 126.21 base.
         isShowHiddenChannelsEnabled = Prefs.getBoolean(REVEAL_HIDDEN_CHANNELS, false)
         isAttachmentFileSizeEnabled = Prefs.getBoolean(SHOW_FILE_SIZES, false)
         isNitroStickerEnabled = Prefs.getBoolean(STICKER_SPOOF, true)

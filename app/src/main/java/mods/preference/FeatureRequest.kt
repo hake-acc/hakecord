@@ -3,6 +3,7 @@ package mods.preference
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.net.Uri
 import android.preference.Preference
 import android.text.InputType
 import android.util.AttributeSet
@@ -10,14 +11,11 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import mods.DiscordTools
 import mods.DiscordTools.extractActivity
+import mods.constants.Constants
 import mods.constants.URLConstants
 import mods.dialog.Dialogs
-import mods.extensions.json
-import mods.net.Net
-import mods.dialog.SimpleLoadingSpinner
-import mods.promise.hideSpinner
-import mods.utils.ClipboardUtil
 import mods.utils.StoreUtils
 import mods.utils.ToastUtil
 import org.json.JSONObject
@@ -26,11 +24,6 @@ class FeatureRequest @SuppressLint("SetTextI18n") constructor(
     context: Context?,
     attrs: AttributeSet?
 ) : Preference(context, attrs) {
-    companion object {
-        private const val ERROR_MESSAGE = "Error submitting your request.\n\n" +
-                "The request was copied to your clipboard. " +
-                "Please check your Internet connection and try again"
-    }
 
     init {
         onPreferenceClickListener = OnPreferenceClickListener { preference: Preference ->
@@ -66,7 +59,7 @@ class FeatureRequest @SuppressLint("SetTextI18n") constructor(
                             "Please write something!"
                         )
                     } else {
-                        sendFeedback(feedbackText, sendUsername)
+                        openGitHubIssue(feedbackText, sendUsername)
                     }
                 }
                 .showSafely()
@@ -74,27 +67,32 @@ class FeatureRequest @SuppressLint("SetTextI18n") constructor(
         }
     }
 
-    private fun sendFeedback(feedbackText: String, sendUsername: Boolean) {
-        val payload = JSONObject().apply {
-            put("text", feedbackText)
-            if (sendUsername) {
+    private fun openGitHubIssue(feedbackText: String, includeAccount: Boolean) {
+        val body = StringBuilder(feedbackText)
+        if (includeAccount && StoreUtils.getAuthToken() != null) {
+            runCatching {
                 val self = StoreUtils.getSelf()
-                put("from", self.username)
-                put("userId", self.id)
+                if (self.username != null) {
+                    body.append("\n\n---\n")
+                    body.append("Requested by: ")
+                    body.append(self.username)
+                    if (self.id != null) {
+                        body.append(" (")
+                        body.append(self.id)
+                        body.append(")")
+                    }
+                }
             }
         }
+        body.append("\n\nSent from Hakecord ")
+        body.append(Constants.VERSION_NAME)
 
-        Net.doPostAsync(
-            url = URLConstants.phpLink("feature_v2"),
-            data = payload
-        ).hideSpinner(
-            SimpleLoadingSpinner(context).show("Sending feedback...")
-        ).subscribe({
-            val msg = it.json().getString("message")
-            Dialogs.basicAlert(context, "Success", msg)
-        }, {
-            ClipboardUtil.copy(feedbackText)
-            Dialogs.basicAlert(context, "Error", ERROR_MESSAGE)
-        })
+        val url = URLConstants.GITHUB_ISSUES_URL +
+                "/new?title=" + Uri.encode("Feature request: " + feedbackText.take(60)) +
+                "&body=" + Uri.encode(body.toString()) +
+                "&labels=enhancement"
+
+        val ctx = context ?: return
+        DiscordTools.openUrlInBrowser(ctx, url)
     }
 }

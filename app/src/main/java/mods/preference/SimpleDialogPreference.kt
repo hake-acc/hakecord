@@ -20,7 +20,7 @@ class SimpleDialogPreference(context: Context?, attrs: AttributeSet) :
 
     @Deprecated("Deprecated in Java")
     override fun onPreferenceClick(preference: Preference?): Boolean {
-        Dialogs.basicAlert(context, title, summary)
+        Dialogs.basicAlertLinkify(context, title, summary)
         return true
     }
 }

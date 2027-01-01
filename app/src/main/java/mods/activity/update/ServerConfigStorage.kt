@@ -3,7 +3,6 @@ package mods.activity.update
 import com.google.protobuf.Duration
 import mods.DiscordTools
 import mods.constants.PreferenceKeys
-import mods.net.proto.BluecordService
 import mods.preference.Prefs
 import mods.promise.Promise
 import mods.promise.asResolvedPromise
@@ -23,7 +22,8 @@ object ServerConfigStorage {
     private val DEFAULT_CONFIG = PollResponse.getDefaultInstance()
 
     private val file by lazy {
-        File(DiscordTools.context.filesDir, "config.pb")
+        // New file name so configs cached by the old Bluecord server are not reused.
+        File(DiscordTools.context.filesDir, "hakecord_config.pb")
     }
 
     private val config = OnceFunc {
@@ -70,11 +70,11 @@ object ServerConfigStorage {
 
     @JvmStatic
     private fun pollServer(): Promise<PollResponse> {
-        return BluecordService.poll().doOnSuccess {
+        return GitHubUpdater.poll().doOnSuccess {
             runCatchingOrLog { file.outputStream().use { os -> it.writeTo(os); os.flush() } }
             config.set(it)
             DevBadge.update()
-            // Only try to poll again after the specified delay by server
+            // Only try to poll again after the specified delay
             Prefs.setLong(
                 PreferenceKeys.WEBSITE_LAST_FETCHED_TIMESTAMP,
                 StoreUtils.getServerSyncedTime() + it.pollingInterval.toMillis()

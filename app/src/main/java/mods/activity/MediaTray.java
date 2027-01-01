@@ -362,13 +362,13 @@ public class MediaTray {
                     Dialogs.basicAlert(
                             mFragment.requireActivity(),
                             Strings.getAppName(),
-                            "The reason I started this project was that there were no other " +
-                                    "Discord mods available for Android where you can customize all " +
-                                    "the mods to your liking with a settings UI.\n\n" +
-                                    "The goal of this mod is to bring you all the mods you like, " +
-                                    "but in a form factor that's customizable and easy to install and use with no coding or reversing required. " +
-                                    "Hope you enjoy!\n\n" +
-                                    "~Blue"
+                            "Hakecord is a community continuation of Bluecord with its own branding, " +
+                                    "settings, releases, and updates.\n\n" +
+                                    "The goal is to keep the mods you like in a form factor that's " +
+                                    "customizable and easy to install and use, while continuing to fix " +
+                                    "bugs and add new features.\n\n" +
+                                    "Updates and source: github.com/hake-acc/hakecord\n\n" +
+                                    "~Hakecord"
                     );
                 });
                 text = "";
