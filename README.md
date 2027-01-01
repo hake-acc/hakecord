@@ -6,6 +6,7 @@ Anyone claiming otherwise is intentionally lying to you for their own benefit (g
 
 # Download
 [Download the latest Hakecord APK](https://github.com/hake-acc/hakecord/releases/latest) and get started.<br>
+Hakecord installs as its own app (`com.hakecord`), so it can be installed alongside Bluecord without package/signature conflicts.
 
 # Notes
 If you enjoy the Hakecord project (of which many dozens of hours were put into), consider starring this project. Contributions are also highly encouraged and appreciated.

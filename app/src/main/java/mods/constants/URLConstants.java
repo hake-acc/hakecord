@@ -17,7 +17,7 @@ public final class URLConstants {
             DiscordTools.getContext()
                     .getPackageName()
                     .toLowerCase()
-                    .startsWith("com.bluecordbeta");
+                    .startsWith("com.hakecordbeta");
 
     private static final String BASE_URL = "https://bluesmods.com";
 

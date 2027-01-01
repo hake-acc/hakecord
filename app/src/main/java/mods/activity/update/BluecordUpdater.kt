@@ -196,7 +196,7 @@ object BluecordUpdater {
 
         if (
             !appName.startsWith("aGFrZWNvcmQ".d, true) ||
-            (packageName != "Y29tLmJsdWVjb3Jk".d && packageName != "Y29tLmJsdWVjb3JkYmV0YQ".d)
+            (packageName != "Y29tLmhha2Vjb3Jk".d && packageName != "Y29tLmhha2Vjb3JkYmV0YQ".d)
         ) {
             if (!Prefs.getBoolean(PreferenceKeys.MODDED, false)) {
                 Dialogs.newBuilder(activity)
