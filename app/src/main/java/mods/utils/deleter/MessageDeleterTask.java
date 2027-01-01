@@ -20,6 +20,7 @@ import java.util.Timer;
 import java.util.TimerTask;
 
 import mods.DiscordTools;
+import mods.constants.URLConstants;
 import mods.net.Net;
 import mods.rn.ReactNativeSpoof;
 import mods.utils.Assertions;
@@ -198,10 +199,10 @@ public class MessageDeleterTask {
 
         if (isGuild) {
             // Server
-            baseUrl = "https://discord.com/api/v9/guilds/" + guildId + "/messages/search";
+            baseUrl = URLConstants.DISCORD_API_BASE_URL + "/guilds/" + guildId + "/messages/search";
         } else {
             // DMs
-            baseUrl = "https://discord.com/api/v9/channels/" + channelId + "/messages/search";
+            baseUrl = URLConstants.DISCORD_API_BASE_URL + "/channels/" + channelId + "/messages/search";
         }
 
         Uri.Builder builder = Uri.parse(baseUrl).buildUpon();
@@ -310,7 +311,7 @@ public class MessageDeleterTask {
         final Long channelId = holder.getChannelId();
         final Long messageId = holder.getMessageId();
 
-        final String url = String.format("https://discord.com/api/v9/channels/%s/messages/%s", channelId, messageId);
+        final String url = String.format(URLConstants.DISCORD_API_BASE_URL + "/channels/%s/messages/%s", channelId, messageId);
 
         try {
             final Response response = Net.delete(url, null, getHeaders());

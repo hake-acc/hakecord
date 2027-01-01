@@ -34,6 +34,7 @@ import mods.audio.utils.MediaMetadataRetrieverCompat
 import mods.audio.view.record.timer.TimerWrapper
 import mods.audio.view.record.timer.UpdateTimerTask
 import mods.constants.Constants
+import mods.constants.URLConstants
 import mods.extensions.RequestBuilder
 import mods.extensions.build
 import mods.extensions.newCall
@@ -284,7 +285,7 @@ class VoiceManager(
                 val authHeaders = ReactNativeSpoof.makeHeaderMap(StoreUtils.getAuthToken())
 
                 val channelId = latestState.l ?: error("No channel ID!")
-                val baseUrl = "https://discord.com/api/v9/channels/$channelId"
+                val baseUrl = "${URLConstants.DISCORD_API_BASE_URL}/channels/$channelId"
 
                 // 1) Get attachment upload URL
                 val (uploadUrl, uploadFilename) = client.newCall(RequestBuilder().apply {

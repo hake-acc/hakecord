@@ -25,11 +25,10 @@ object ReactNativeSpoof {
     @JvmField
     val MIN_CLIENT_VERSION = RxUtils.observableJust(388)
 
-    private const val CLIENT_BUILD_NUMBER = 273012
+    private const val CLIENT_BUILD_NUMBER = 359024
 
-    // https://discord.com/android/273.12/manifest.json
-    // metadata.build
-    private const val CLIENT_BUILD_NUMBER_FULL = 27301200250920
+    // Matches the stock Discord 359.24 Android build metadata.
+    private const val CLIENT_BUILD_NUMBER_FULL = 35902400000000
 
     private const val WSS_CAPABILITIES = 351L // 16383
 
@@ -37,7 +36,7 @@ object ReactNativeSpoof {
     const val OKHTTP_USER_AGENT = "okhttp/4.9.2"
 
     private const val USER_AGENT = "Discord-Android/$CLIENT_BUILD_NUMBER;RNA"
-    private const val CLIENT_VERSION = "273.12 - rn"
+    private const val CLIENT_VERSION = "359.24 - rn"
 
     @JvmStatic
     fun userAgent(): String = USER_AGENT

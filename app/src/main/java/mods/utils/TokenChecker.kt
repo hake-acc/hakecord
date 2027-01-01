@@ -1,6 +1,7 @@
 package mods.utils
 
 import android.content.Context
+import mods.constants.URLConstants
 import mods.dialog.SimpleLoadingSpinner
 import mods.extensions.code
 import mods.net.Net
@@ -11,7 +12,7 @@ import mods.promise.runOnMainThread
 import mods.rn.ReactNativeSpoof
 
 object TokenChecker {
-    private const val TEST_URL = "https://discord.com/api/v9/users/@me/affinities/users"
+    private val TEST_URL = URLConstants.DISCORD_API_BASE_URL + "/users/@me/affinities/v2/users"
 
     enum class Result {
         OK,

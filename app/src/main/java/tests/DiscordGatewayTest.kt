@@ -1,6 +1,7 @@
 package tests
 
 import android.util.Log
+import mods.constants.URLConstants
 import mods.extensions.*
 import mods.proxy.Interceptor
 import mods.utils.LogUtils
@@ -18,7 +19,7 @@ object DiscordGatewayTest {
             .sslSocketFactory(factory, x509)
             .build()
             .newWebSocket(
-                RequestBuilder().url("https://gateway.discord.gg").build(),
+                RequestBuilder().url(URLConstants.DISCORD_GATEWAY_URL).build(),
                 object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket?, response: Response?) {
                         LogUtils.log(TAG, "opened: $response")

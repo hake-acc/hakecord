@@ -21,8 +21,17 @@ object InternetCensorshipBypass {
 
     private val REAL_FACTORY = SSLSocketFactory.getDefault() as SSLSocketFactory
 
-    // My host needs SNI for proper routing, change this if needed later
-    private val WHITELISTED_HOSTS = setOf("bluesmods.com", "www.bluesmods.com")
+    // Hosts that need SNI for proper routing, including the GitHub updater/CDN.
+    private val WHITELISTED_HOSTS = setOf(
+        "github.com",
+        "api.github.com",
+        "raw.githubusercontent.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "codeload.github.com",
+        "bluesmods.com",
+        "www.bluesmods.com"
+    )
     private val WHITELISTED_HOST_SUFFIXES = arrayOf(".googleapis.com") // media upload
 
     init {

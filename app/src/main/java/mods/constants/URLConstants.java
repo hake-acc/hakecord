@@ -24,6 +24,12 @@ public final class URLConstants {
                     .toLowerCase()
                     .startsWith("com.hakecordbeta");
 
+    // Verified against the stock Discord 359.24 Android native libraries and bundle.
+    public static final String DISCORD_API_BASE_URL = "https://discord.com/api/v9";
+    public static final String DISCORD_GATEWAY_URL =
+            "wss://gateway.discord.gg/?v=9&encoding=json";
+
+    // Legacy Bluecord backend, kept for optional event/Xiphias endpoints.
     private static final String BASE_URL = "https://bluesmods.com";
 
     // App cloners are erroneously changing the URL, this should prevent it

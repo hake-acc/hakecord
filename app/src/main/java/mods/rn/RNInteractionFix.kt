@@ -7,6 +7,7 @@ import com.discord.restapi.RestAPIParams
 import com.discord.utilities.rest.RestAPI
 import com.google.gson.Gson
 import j0.n.c
+import mods.constants.URLConstants
 import mods.extensions.OkHttpClientBuilder
 import mods.extensions.RequestBuilder
 import mods.extensions.addInterceptor
@@ -103,7 +104,7 @@ object RNInteractionFix {
             }
         }
 
-        val url = "https://discord.com/api/v9/guilds/$guildId/application-command-index"
+        val url = "${URLConstants.DISCORD_API_BASE_URL}/guilds/$guildId/application-command-index"
 
         client.newCall(RequestBuilder().get(url).build()).enqueue({ (_, response) ->
             if (!response.isSuccessful) {
@@ -224,7 +225,7 @@ object RNInteractionFix {
     @JvmStatic
     fun patchSendApplicationCommand(command: RestAPIParams.ApplicationCommand): Observable<Void> {
         val observable = BehaviorSubject.k0<Void>()
-        val url = "https://discord.com/api/v9/applications/${command.applicationId}/commands"
+        val url = "${URLConstants.DISCORD_API_BASE_URL}/applications/${command.applicationId}/commands"
 
         client.newCall(
             RequestBuilder().get(url).build()
@@ -314,7 +315,7 @@ object RNInteractionFix {
             """.trimIndent().format(boundary, fixedJson.length, fixedJson, boundary).trim() + "\n"
 
         client.newCall(RequestBuilder().apply {
-            url("https://discord.com/api/v9/interactions")
+            url("${URLConstants.DISCORD_API_BASE_URL}/interactions")
             setHeader("Content-Type", contentType)
             post(payload.toRequestBody())
         }.build()).enqueue({ (_, _) ->

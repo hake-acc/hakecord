@@ -15,8 +15,8 @@ public final class Constants {
     public static final String VERSION_NAME = "1.0.0";
 
     // Stock Discord base bundled by the current build.
-    public static final String DISCORD_VERSION_NAME = "126.21 - Stable";
-    public static final int    DISCORD_VERSION_CODE = 126021;
+    public static final String DISCORD_VERSION_NAME = "359.24 - Stable";
+    public static final int    DISCORD_VERSION_CODE = 359024;
 
     // Adds support for Bluecord emotes and other systems that use a '.'
     @Language("Regexp")
