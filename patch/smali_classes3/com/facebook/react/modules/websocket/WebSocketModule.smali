@@ -377,7 +377,7 @@
 
     move-result-object v4
 
-    if-nez v4, :cond_0
+    if-eqz v4, :cond_0
 
     instance-of v1, p2, Lcom/facebook/react/bridge/WritableMap;
 

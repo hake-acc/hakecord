@@ -5,8 +5,9 @@ import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Paint;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -14,7 +15,6 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 
 import mods.activity.BlueSettingsActivity;
 import mods.preference.Prefs;
@@ -123,26 +123,12 @@ public final class HakecordInit {
             return;
         }
 
-        final int size = dp(activity, 46);
-        final ImageView button = new ImageView(activity);
+        final int size = dp(activity, 40);
+        final HakeGearButton button = new HakeGearButton(activity, size);
         button.setTag(FLOATING_BUTTON_TAG);
         button.setContentDescription("Hakecord settings");
-        button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        button.setPadding(dp(activity, 8), dp(activity, 8), dp(activity, 8), dp(activity, 8));
-        button.setAlpha(0.92f);
-        button.setElevation(dp(activity, 8));
-
-        GradientDrawable background = new GradientDrawable();
-        background.setShape(GradientDrawable.OVAL);
-        background.setColor(Color.parseColor("#e6132238"));
-        background.setStroke(dp(activity, 1), Color.parseColor("#ff3d8cff"));
-        button.setBackground(background);
-
-        try {
-            button.setImageDrawable(activity.getPackageManager().getApplicationIcon(activity.getApplicationInfo()));
-        } catch (Throwable ignored) {
-            button.setImageResource(com.bluecord.R.drawable.bluecord_logo_big);
-        }
+        button.setAlpha(0.94f);
+        button.setElevation(dp(activity, 3));
 
         final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START);
 
@@ -150,8 +136,8 @@ public final class HakecordInit {
             int maxX = Math.max(0, decor.getWidth() - size);
             int maxY = Math.max(0, decor.getHeight() - size);
             SharedPreferences pos = Prefs.getByName(POSITION_PREFS);
-            int x = pos.getInt("x", Math.max(0, maxX - dp(activity, 12)));
-            int y = pos.getInt("y", dp(activity, 110));
+            int x = pos.getInt("x", Math.max(0, maxX - dp(activity, 10)));
+            int y = pos.getInt("y", dp(activity, 72));
             x = Math.min(maxX, Math.max(0, x));
             y = Math.min(maxY, Math.max(0, y));
             button.setX(x);
@@ -237,5 +223,54 @@ public final class HakecordInit {
 
     private static int dp(Context context, int value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * Discord-style circular icon button with a gear glyph. It is deliberately small and
+     * surface-colored so it reads like an integrated header action rather than a labeled
+     * floating bubble.
+     */
+    private static final class HakeGearButton extends View {
+        private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint gearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float scale;
+
+        HakeGearButton(Context context, int size) {
+            super(context);
+            scale = size;
+            haloPaint.setStyle(Paint.Style.STROKE);
+            haloPaint.setColor(0x991e1f22);
+            haloPaint.setStrokeCap(Paint.Cap.ROUND);
+            haloPaint.setStrokeWidth(Math.max(2f, size * 0.115f));
+            gearPaint.setStyle(Paint.Style.STROKE);
+            gearPaint.setColor(0xffdbdee1);
+            gearPaint.setStrokeCap(Paint.Cap.ROUND);
+            gearPaint.setStrokeWidth(Math.max(1.5f, size * 0.07f));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth();
+            float h = getHeight();
+            float cx = w / 2f;
+            float cy = h / 2f;
+            float radius = Math.min(w, h) / 2f;
+            drawGear(canvas, cx, cy, radius, haloPaint);
+            drawGear(canvas, cx, cy, radius, gearPaint);
+        }
+
+        private static void drawGear(Canvas canvas, float cx, float cy, float radius, Paint paint) {
+            float ring = radius * 0.34f;
+            float toothInner = radius * 0.45f;
+            float toothOuter = radius * 0.63f;
+            canvas.drawCircle(cx, cy, ring, paint);
+            for (int i = 0; i < 8; i++) {
+                canvas.save();
+                canvas.rotate(i * 45f, cx, cy);
+                canvas.drawLine(cx, cy - toothInner, cx, cy - toothOuter, paint);
+                canvas.restore();
+            }
+        }
     }
 }

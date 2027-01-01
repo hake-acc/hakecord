@@ -74,6 +74,10 @@ public final class HakeRNHooks {
             };
     private static final LinkedHashMap<String, String> STICKER_EXTENSIONS =
             new LinkedHashMap<String, String>(256, 0.75f, true);
+    private static final LinkedHashMap<String, Boolean> EMOJI_ANIMATED =
+            new LinkedHashMap<String, Boolean>(512, 0.75f, true);
+    private static final LinkedHashMap<Integer, String> REQUEST_URLS =
+            new LinkedHashMap<Integer, String>(256, 0.75f, true);
 
     private static volatile String selfUserId = "";
     private static volatile int actualPremiumType = 0;
@@ -163,6 +167,93 @@ public final class HakeRNHooks {
         } catch (Throwable e) {
             LogUtils.log(TAG, "processGateway failed", e);
             return json;
+        }
+    }
+
+    /**
+     * Called at the start of NetworkingModule.sendRequestInternalReal so we can associate
+     * React Native request ids with their URL when the response arrives.
+     */
+    public static void trackRequest(String url, int requestId) {
+        try {
+            if (url == null || !url.contains("/channels/") || !url.contains("/messages")) {
+                return;
+            }
+            synchronized (REQUEST_URLS) {
+                REQUEST_URLS.put(requestId, url);
+                if (REQUEST_URLS.size() > 512) {
+                    Iterator<Map.Entry<Integer, String>> it = REQUEST_URLS.entrySet().iterator();
+                    if (it.hasNext()) {
+                        it.next();
+                        it.remove();
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "trackRequest failed", e);
+        }
+    }
+
+    /**
+     * Called from s50/f0.D before a REST response body is emitted to JavaScript.
+     * Message history is cached here so anti-delete/anti-edit also work for messages that
+     * were loaded over REST instead of arriving as gateway MESSAGE_CREATE events.
+     */
+    public static String processResponse(int requestId, String data) {
+        try {
+            if (data == null) {
+                return null;
+            }
+            String url;
+            synchronized (REQUEST_URLS) {
+                url = REQUEST_URLS.remove(requestId);
+            }
+            if (url == null || !url.contains("/messages")) {
+                return data;
+            }
+            String trimmed = data.trim();
+            if (trimmed.isEmpty() || (trimmed.charAt(0) != '[' && trimmed.charAt(0) != '{')) {
+                return data;
+            }
+            if (trimmed.charAt(0) == '[') {
+                JSONArray array = new JSONArray(trimmed);
+                for (int i = 0; i < array.length(); i++) {
+                    JSONObject message = array.optJSONObject(i);
+                    if (message != null) {
+                        cacheRestMessage(message);
+                    }
+                }
+            } else {
+                JSONObject message = new JSONObject(trimmed);
+                if (message.has("id")
+                        && (message.has("author") || message.has("channel_id") || message.has("content"))) {
+                    cacheRestMessage(message);
+                }
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "processResponse failed", e);
+        }
+        return data;
+    }
+
+    private static void cacheRestMessage(JSONObject data) {
+        String id = data.optString("id", "");
+        if (id.isEmpty()) {
+            return;
+        }
+        String content = data.has("content") && !data.isNull("content")
+                ? data.optString("content", "")
+                : "";
+        synchronized (LOCK) {
+            if (MESSAGE_CACHE.containsKey(id)) {
+                return;
+            }
+            MESSAGE_CACHE.put(id, new MessageInfo(
+                    id,
+                    data.optString("channel_id", ""),
+                    getAuthorName(data),
+                    content,
+                    buildAttachmentSummary(data)));
         }
     }
 
@@ -349,6 +440,23 @@ public final class HakeRNHooks {
                 return true;
             }
         }
+        // React Native exposes many more neutral surface shades than the handful of
+        // palette constants above. Treat dark/light neutral grays as surfaces as well so
+        // chat panes, server list, sheets and header backgrounds are all covered.
+        int r = (rgb >> 16) & 0xff;
+        int g = (rgb >> 8) & 0xff;
+        int b = rgb & 0xff;
+        int max = Math.max(r, Math.max(g, b));
+        int min = Math.min(r, Math.min(g, b));
+        int diff = max - min;
+        if (diff <= 20) {
+            if (max <= 118) {
+                return true;
+            }
+            if (min >= 215 && diff <= 14) {
+                return true;
+            }
+        }
         return false;
     }
 
@@ -368,6 +476,10 @@ public final class HakeRNHooks {
             if (mode == Background.MODE_OFF) {
                 backgroundImageReady = false;
                 return;
+            }
+            View content = activity.findViewById(android.R.id.content);
+            if (content != null) {
+                content.setBackgroundColor(Color.TRANSPARENT);
             }
             if (mode == Background.MODE_COLOR) {
                 int custom = Prefs.getInt(PreferenceKeys.BACKGROUND_COLOR, Color.BLACK);
@@ -508,23 +620,44 @@ public final class HakeRNHooks {
 
     private static void cacheStickersFromGuild(JSONObject guild) {
         JSONArray stickers = guild.optJSONArray("stickers");
-        if (stickers == null) {
-            return;
-        }
-        synchronized (LOCK) {
-            for (int i = 0; i < stickers.length(); i++) {
-                JSONObject sticker = stickers.optJSONObject(i);
-                if (sticker == null) {
-                    continue;
+        if (stickers != null) {
+            synchronized (LOCK) {
+                for (int i = 0; i < stickers.length(); i++) {
+                    JSONObject sticker = stickers.optJSONObject(i);
+                    if (sticker == null) {
+                        continue;
+                    }
+                    String id = sticker.optString("id", "");
+                    if (id.isEmpty()) {
+                        continue;
+                    }
+                    int format = sticker.optInt("format_type", 1);
+                    // 1 = png, 2 = apng, 3 = lottie, 4 = gif
+                    STICKER_EXTENSIONS.put(id, format == 4 ? ".gif" : ".png");
                 }
-                String id = sticker.optString("id", "");
-                if (id.isEmpty()) {
-                    continue;
-                }
-                int format = sticker.optInt("format_type", 1);
-                // 1 = png, 2 = apng, 3 = lottie, 4 = gif
-                STICKER_EXTENSIONS.put(id, format == 4 ? ".gif" : ".png");
             }
+        }
+        JSONArray emojis = guild.optJSONArray("emojis");
+        if (emojis != null) {
+            synchronized (LOCK) {
+                for (int i = 0; i < emojis.length(); i++) {
+                    JSONObject emoji = emojis.optJSONObject(i);
+                    if (emoji == null) {
+                        continue;
+                    }
+                    String id = emoji.optString("id", "");
+                    if (!id.isEmpty()) {
+                        EMOJI_ANIMATED.put(id, emoji.optBoolean("animated", false));
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean isEmojiAnimated(String id) {
+        synchronized (LOCK) {
+            Boolean animated = EMOJI_ANIMATED.get(id);
+            return animated != null && animated;
         }
     }
 
@@ -738,11 +871,11 @@ public final class HakeRNHooks {
             String animated = matcher.group(1);
             String emojiId = matcher.group(3);
             if (newSpoof) {
-                boolean isGif = "a".equals(animated);
+                boolean isGif = "a".equals(animated) || isEmojiAnimated(emojiId);
                 String ext = isGif ? "gif" : "png";
                 String url = KEY_CDN + "/emojis/" + emojiId + "." + ext + "?v=1";
                 if (px > 0) {
-                    url = url + "&size=" + px + "&quality=lossless";
+                    url = url + "&size=" + px + (isGif ? "" : "&quality=lossless");
                 }
                 matcher.appendReplacement(sb, Matcher.quoteReplacement(url));
             } else {

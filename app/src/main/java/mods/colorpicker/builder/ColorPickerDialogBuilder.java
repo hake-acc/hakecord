@@ -1,6 +1,6 @@
 package mods.colorpicker.builder;
 
-import androidx.appcompat.app.AlertDialog;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Color;
@@ -49,7 +49,10 @@ public class ColorPickerDialogBuilder {
 		defaultMargin = 24;
 		defaultMarginTop = 20;
 
-		builder = new AlertDialog.Builder(context, theme);
+		// Use the platform dialog theme: BlueSettingsActivity uses a platform Material theme,
+		// not an AppCompat theme, so AppCompat dialogs can fail to inflate there.
+		builder = new AlertDialog.Builder(context,
+				theme != 0 ? theme : android.R.style.Theme_Material_Dialog_Alert);
 		pickerContainer = new LinearLayout(context);
 		pickerContainer.setOrientation(LinearLayout.VERTICAL);
 		pickerContainer.setGravity(Gravity.CENTER_HORIZONTAL);

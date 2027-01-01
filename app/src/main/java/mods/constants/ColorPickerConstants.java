@@ -30,20 +30,21 @@ public final class ColorPickerConstants {
     public static final int LAYOUT_COLOR_WIDGET = 0x7f0d0029;
 
     public static int[] getDeclaredPickerAttributes() {
+        // Order must match the indices declared in com.discord.R$styleable.
         return new int[]{
-                ATTR_ALPHA_SLIDER,
-                ATTR_LIGHTNESS_SLIDER,
-                ATTR_BORDER,
-                ATTR_DENSITY,
-                ATTR_INITIAL_COLOR,
-                ATTR_WHEEL_TYPE,
-                ATTR_LIGHTNESS_SLIDER_VIEW,
-                ATTR_ALPHA_SLIDER_VIEW,
-                ATTR_PICKER_COLOR_EDIT,
-                ATTR_PICKER_ET_COLOR,
-                ATTR_PICKER_TITLE,
-                ATTR_BUTTON_OK,
-                ATTR_BUTTON_CANCEL
+                ATTR_ALPHA_SLIDER,            // 0
+                ATTR_ALPHA_SLIDER_VIEW,       // 1
+                ATTR_BORDER,                  // 2
+                ATTR_DENSITY,                 // 3
+                ATTR_INITIAL_COLOR,           // 4
+                ATTR_LIGHTNESS_SLIDER,        // 5
+                ATTR_LIGHTNESS_SLIDER_VIEW,   // 6
+                ATTR_BUTTON_CANCEL,           // 7
+                ATTR_BUTTON_OK,               // 8
+                ATTR_PICKER_COLOR_EDIT,       // 9
+                ATTR_PICKER_ET_COLOR,         // 10
+                ATTR_PICKER_TITLE,            // 11
+                ATTR_WHEEL_TYPE               // 12
         };
     }
 

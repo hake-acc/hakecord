@@ -1534,6 +1534,12 @@
 .method private final sendRequestInternalReal(Ljava/lang/String;Ljava/lang/String;ILcom/facebook/react/bridge/ReadableArray;Lcom/facebook/react/bridge/ReadableMap;Ljava/lang/String;ZIZLjava/lang/String;)V
     .locals 21
 
+    move-object/from16 v19, p2
+
+    move/from16 v20, p3
+
+    invoke-static/range {v19 .. v20}, Lmods/rn/HakeRNHooks;->trackRequest(Ljava/lang/String;I)V
+
     move-object/from16 v1, p0
 
     move-object/from16 v0, p1
