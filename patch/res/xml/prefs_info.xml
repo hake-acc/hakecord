@@ -7,12 +7,12 @@
     <mods.preference.FeatureRequest android:title="Feature Request" android:key="request" android:summary="Have an idea (not related to Nitro) that you'd like to see added? Let me know here!" />
     <mods.preference.HtmlDialogPreference android:title="Donate" android:key="donate" android:summary="Support the Hakecord project" />
     <Preference android:title="Official Website">
-        <intent android:action="android.intent.action.VIEW" android:data="https://bluesmods.com" />
+        <intent android:action="android.intent.action.VIEW" android:data="https://github.com/hake-acc/hakecord" />
     </Preference>
     <mods.preference.OpenLink android:title="Official Discord Server" android:summary="Check here for updates to the project!" android:key="discord_server" />
     <Preference android:title="Official YouTube Channel" android:summary="Check here for new videos!">
         <intent android:action="android.intent.action.VIEW" android:data="https://www.youtube.com/channel/UCXc1YJqHqwi8psfYynTFLGA" />
     </Preference>
     <mods.preference.OpenLink android:title="Source Code" android:summary="View the source code of Hakecord on GitHub" android:key="bluecord_source" />
-    <mods.preference.EmptyPreference android:title="Hakecord made with love by Blue\nhttps://bluesmods.com" />
+    <mods.preference.EmptyPreference android:title="Hakecord made with love by Blue\nhttps://github.com/hake-acc/hakecord" />
 </PreferenceScreen>

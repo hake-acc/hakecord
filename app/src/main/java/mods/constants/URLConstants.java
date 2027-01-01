@@ -11,7 +11,7 @@ import mods.activity.update.ServerConfigStorage;
 
 public final class URLConstants {
 
-    public static final String GIT_REPO_URL = "https://github.com/bluemods/Bluecord";
+    public static final String GIT_REPO_URL = "https://github.com/hake-acc/hakecord";
 
     public static final boolean IS_BETA =
             DiscordTools.getContext()
