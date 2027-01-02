@@ -95,6 +95,14 @@ Key hook smali files in repo `patch/smali_classes3/`:
 - Other device quirks: the phone sometimes shows Microsoft Remote Desktop (`com.microsoft.rdc.androidx` SessionActivity, landscape 2460x1080) — Hakecord is portrait 1080x2460, and the device rotates. Bring Hakecord back with `am start` and verify with `dumpsys window | findstr mCurrentFocus`. The screen was awake and unlocked.
 - Log tag: HakeRNHooks logs via `LogUtils` tag `[Bluecord]`.
 
+## Permissions, credentials, and fallbacks
+
+- The user has already approved the whole workflow: editing code/smali, running `run_patcher.py`, installing/testing on the ADB device, committing/pushing `port/discord-359`, and updating the prerelease `v1.0.0-359.24-test`. Do not stop to ask for routine confirmation; proceed and report results.
+- GitHub push/release API token for `hake-acc/hakecord` is stored locally (not in git, because GitHub push protection rejects committed PATs): read it from `C:\Users\Administrator\AppData\Local\Temp\2\opencode\hc_build\gh_token.txt` (or ask the user). Use `git -c credential.helper= push https://x-access-token:<token>@github.com/hake-acc/hakecord.git HEAD:port/discord-359`; release uploads use `Authorization: Bearer <token>`. Do not commit or print the token; ask the user to rotate it only if it stops working.
+- If the ADB device is unreachable or MIUI input/install is still blocked, do not stall: make the code fixes statically from the hook smali/RN classes/Hermes disassembly, build/verify/sign the APK, push the commit and update the prerelease, and list exactly what still needs on-device verification. If needed, ask the user only for the single MIUI toggle ("USB debugging (Security settings)") or to reconnect ADB.
+- If `run_patcher.py` ends with `adb.exe: device offline` after signing, treat it as success (APK is already complete).
+- Never force-push or modify `main`; never commit the stock XAPK.
+
 ## Publishing
 
 - Publish test builds as the prerelease `v1.0.0-359.24-test` (release id `506449536`) with asset `Hakecord-1.0.0-359.apk` (current asset id `987909557`, size `255239236`, SHA-256 `B8B8E2E582D66B7B9B0820E96DC47A73ED4DFE045D610DE9B37356EE1093EBF7`); delete the old asset via API, upload the new file, and update the release body with fixes + SHA-256 (GitHub cannot replace an asset in place).

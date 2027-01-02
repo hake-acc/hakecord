@@ -13,6 +13,8 @@ See `PROMPT.md` for a ready-to-paste prompt and `PROGRESS.md` for the latest dev
 - Signing key: `signing/hakecord-release.jks` (alias `hakecord`, password `hakecord123`).
 - Certificate SHA-256: `489ad3a35845ed82016693c47a2a3373b488145d3487ddb2f8d8429c0618c759`.
 
+- User has pre-approved coding, building, device testing, pushing to `port/discord-359`, and prerelease updates; credentials/fallbacks are in `PROMPT.md` (do not commit the token).
+
 ## Source map
 
 - `app/src/main/java/mods/rn/HakeRNHooks.java` — all Discord 359 React Native native hooks (gateway/REST spoofing, anti-delete/edit, text/rainbow/font spans, image/button/background mods).
