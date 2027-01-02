@@ -461,15 +461,23 @@ public final class HakecordTheme {
     }
 
     /**
-     * Smooth custom pill toggle matching the designer showcase (blue ON, slate OFF, white thumb).
+     * Vector 3D blue toggle switch inspired by dark-mode recessed cavity + glowing blue
+     * track references: molded outer bezel, sunken inner shadow cavity, vibrant electric
+     * blue ON glow, cast drop shadow, glossy raised 3D capsule knob with 3x2 grip dimples,
+     * and safe animator cleanup on detach.
      */
     public static final class HakeToggle extends View {
         private boolean checked;
         private OnToggleListener listener;
-        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF trackRect = new RectF();
+        private final RectF innerRect = new RectF();
+        private final RectF knobRect = new RectF();
+        private final RectF shadowRect = new RectF();
+        private final RectF glossRect = new RectF();
         private float thumbPos; // 0..1
+        private android.animation.ValueAnimator animator;
 
         public interface OnToggleListener {
             void onChanged(boolean checked);
@@ -479,7 +487,7 @@ public final class HakecordTheme {
             super(ctx);
             this.checked = initial;
             this.thumbPos = initial ? 1f : 0f;
-            thumbPaint.setColor(0xffffffff);
+            strokePaint.setStyle(Paint.Style.STROKE);
             setClickable(true);
             setFocusable(true);
             setOnClickListener(v -> {
@@ -501,47 +509,186 @@ public final class HakecordTheme {
         public void setChecked(boolean value, boolean animate) {
             this.checked = value;
             float target = value ? 1f : 0f;
+            if (animator != null) {
+                animator.cancel();
+                animator = null;
+            }
             if (!animate) {
                 thumbPos = target;
                 invalidate();
                 return;
             }
-            android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(thumbPos, target);
-            va.setDuration(150);
-            va.addUpdateListener(a -> {
+            animator = android.animation.ValueAnimator.ofFloat(thumbPos, target);
+            animator.setDuration(180);
+            animator.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+            animator.addUpdateListener(a -> {
                 thumbPos = (Float) a.getAnimatedValue();
                 invalidate();
             });
-            va.start();
+            animator.start();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            if (animator != null) {
+                animator.cancel();
+                animator = null;
+            }
+            super.onDetachedFromWindow();
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            setMeasuredDimension(dp(getContext(), 48), dp(getContext(), 28));
+            setMeasuredDimension(dp(getContext(), 58), dp(getContext(), 30));
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
+            float d = getResources().getDisplayMetrics().density;
             float w = getWidth();
             float h = getHeight();
-            float r = h / 2f;
-            int off = TOGGLE_OFF_TRACK;
-            int on = getAccentColor();
-            trackPaint.setColor(blend(off, on, thumbPos));
-            trackRect.set(0, 0, w, h);
-            canvas.drawRoundRect(trackRect, r, r, trackPaint);
+            float pad = 1.5f * d;
+            trackRect.set(pad, pad, w - pad, h - pad);
+            float trackR = trackRect.height() / 2f;
 
-            float pad = dp(getContext(), 3.2f);
-            float thumbR = r - pad;
-            float cx = pad + thumbR + thumbPos * (w - 2f * (pad + thumbR));
-            canvas.drawCircle(cx, r, thumbR, thumbPaint);
+            int accent = getAccentColor();
+            int onDark = darken(accent, 0.70f);
+            int onMid = accent;
+            int onBright = lighten(accent, 1.32f);
+
+            // 1. Subtle outer glow when ON
+            if (thumbPos > 0.02f) {
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(withAlpha(onBright, Math.round(52f * thumbPos)));
+                shadowRect.set(0f, 0f, w, h);
+                canvas.drawRoundRect(shadowRect, h / 2f, h / 2f, paint);
+            }
+
+            // 2. Recessed track cavity vertical gradient (dark slate -> glowing blue)
+            int topC = blend(0xff111723, onDark, thumbPos);
+            int midC = blend(0xff1c2434, onMid, thumbPos);
+            int botC = blend(0xff273248, onBright, thumbPos);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(new android.graphics.LinearGradient(
+                    0f, trackRect.top, 0f, trackRect.bottom,
+                    new int[]{topC, midC, botC},
+                    new float[]{0f, 0.52f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(trackRect, trackR, trackR, paint);
+
+            // 3. Soft inner glow dot peeking from the left cavity when ON
+            if (thumbPos > 0.08f) {
+                float glowX = trackRect.left + trackR * 1.15f;
+                float glowY = trackRect.centerY();
+                float glowR = trackRect.height() * 0.65f;
+                paint.setShader(new android.graphics.RadialGradient(
+                        glowX, glowY, glowR,
+                        withAlpha(0xff80d4ff, Math.round(130f * thumbPos)),
+                        withAlpha(onMid, 0),
+                        android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(trackRect, trackR, trackR, paint);
+            }
+
+            // 4. Inner cavity top shadow rim (creates sunken 3D channel depth)
+            innerRect.set(trackRect.left + 0.8f * d, trackRect.top + 0.8f * d,
+                    trackRect.right - 0.8f * d, trackRect.bottom - 0.8f * d);
+            strokePaint.setStrokeWidth(1.6f * d);
+            strokePaint.setShader(new android.graphics.LinearGradient(
+                    0f, innerRect.top, 0f, innerRect.bottom,
+                    new int[]{0x88000000, 0x22000000, blend(0x3a64789c, 0x77b0e2ff, thumbPos)},
+                    new float[]{0f, 0.45f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(innerRect, innerRect.height() / 2f, innerRect.height() / 2f, strokePaint);
+
+            // 5. Outer molded rim bezel
+            strokePaint.setStrokeWidth(1.0f * d);
+            strokePaint.setShader(new android.graphics.LinearGradient(
+                    0f, trackRect.top, 0f, trackRect.bottom,
+                    new int[]{blend(0x9906090f, withAlpha(onDark, 0xee), thumbPos),
+                            blend(0x664e5f80, 0xcc9fd8ff, thumbPos)},
+                    null,
+                    android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(trackRect, trackR, trackR, strokePaint);
+            strokePaint.setShader(null);
+
+            // 6. Raised tactile 3D capsule knob geometry
+            float knobPad = 2.6f * d;
+            float knobH = trackRect.height() - 2f * knobPad;
+            float knobW = knobH * 1.24f;
+            float travel = trackRect.width() - 2f * knobPad - knobW;
+            float knobL = trackRect.left + knobPad + thumbPos * travel;
+            float knobT = trackRect.top + knobPad;
+            knobRect.set(knobL, knobT, knobL + knobW, knobT + knobH);
+            float knobR = knobH / 2f;
+
+            // Cast downward drop shadow under raised knob
+            paint.setShader(null);
+            paint.setColor(0x6e000000);
+            shadowRect.set(knobRect.left - 0.5f * d, knobRect.top + 2.2f * d,
+                    knobRect.right + 0.5f * d, knobRect.bottom + 2.6f * d);
+            canvas.drawRoundRect(shadowRect, knobR, knobR, paint);
+
+            // Contact shadow rim
+            paint.setColor(0x44000000);
+            shadowRect.set(knobRect.left, knobRect.top + 1.0f * d,
+                    knobRect.right, knobRect.bottom + 1.2f * d);
+            canvas.drawRoundRect(shadowRect, knobR, knobR, paint);
+
+            // 3D domed knob body (matte dark slate OFF -> glossy porcelain/ice-blue ON)
+            int kTop = blend(0xff424e68, 0xffffffff, thumbPos);
+            int kMid = blend(0xff2d364a, 0xffedf5ff, thumbPos);
+            int kBot = blend(0xff1e2433, 0xffbedbff, thumbPos);
+            paint.setShader(new android.graphics.LinearGradient(
+                    0f, knobRect.top, 0f, knobRect.bottom,
+                    new int[]{kTop, kMid, kBot},
+                    new float[]{0f, 0.55f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(knobRect, knobR, knobR, paint);
+
+            // Top specular crescent sheen on knob dome
+            float gxInset = 2.6f * d;
+            glossRect.set(knobRect.left + gxInset, knobRect.top + 1.3f * d,
+                    knobRect.right - gxInset, knobRect.top + knobH * 0.44f);
+            paint.setShader(new android.graphics.LinearGradient(
+                    0f, glossRect.top, 0f, glossRect.bottom,
+                    new int[]{withAlpha(0xffffffff, Math.round(78f + 120f * thumbPos)), 0x00ffffff},
+                    null,
+                    android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(glossRect, glossRect.height() / 2f, glossRect.height() / 2f, paint);
+
+            // Crisp knob edge highlight
+            paint.setShader(null);
+            strokePaint.setStrokeWidth(0.9f * d);
+            strokePaint.setColor(blend(0x557388ad, 0xccffffff, thumbPos));
+            canvas.drawRoundRect(knobRect, knobR, knobR, strokePaint);
+
+            // 7. Tactile 3x2 grip dimples (matching dark-mode 3D switch reference)
+            float dotR = 1.15f * d;
+            float gapX = 3.8f * d;
+            float gapY = 3.6f * d;
+            float cx = knobRect.centerX();
+            float cy = knobRect.centerY();
+            int dimpleColor = blend(0x88111622, withAlpha(darken(accent, 0.85f), 0x77), thumbPos);
+            int hiColor = blend(0x448599bf, 0xbbffffff, thumbPos);
+            for (int row = -1; row <= 1; row += 2) {
+                for (int col = -1; col <= 1; col++) {
+                    float px = cx + col * gapX;
+                    float py = cy + row * (gapY * 0.5f);
+                    paint.setColor(hiColor);
+                    canvas.drawCircle(px, py + 0.55f * d, dotR, paint);
+                    paint.setColor(dimpleColor);
+                    canvas.drawCircle(px, py, dotR, paint);
+                }
+            }
         }
 
         private static int blend(int c1, int c2, float t) {
+            int a = Math.round(Color.alpha(c1) + (Color.alpha(c2) - Color.alpha(c1)) * t);
             int r = Math.round(Color.red(c1) + (Color.red(c2) - Color.red(c1)) * t);
             int g = Math.round(Color.green(c1) + (Color.green(c2) - Color.green(c1)) * t);
             int b = Math.round(Color.blue(c1) + (Color.blue(c2) - Color.blue(c1)) * t);
-            return Color.rgb(r, g, b);
+            return Color.argb(a, r, g, b);
         }
     }
 

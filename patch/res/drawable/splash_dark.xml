@@ -9,10 +9,10 @@
                 android:endColor="#ff0d152b" />
         </shape>
     </item>
-    <item android:width="180dip" android:height="133dip" android:gravity="center">
+    <item android:width="124dip" android:height="124dip" android:gravity="center">
         <bitmap
             android:gravity="fill"
-            android:src="@drawable/bluecord_logo_big"
+            android:src="@drawable/hake_splash_icon"
             android:tileMode="disabled" />
     </item>
 </layer-list>

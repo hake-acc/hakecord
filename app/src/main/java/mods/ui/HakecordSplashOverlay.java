@@ -4,13 +4,10 @@ import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
 import android.app.Activity;
-import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,22 +15,22 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import mods.utils.LogUtils;
 
 /**
  * Branded Hakecord startup splash overlay shown immediately on MainActivity.onCreate so users
  * never see Discord's default splash screen before our custom background / welcome UI loads.
- * Cross-fades out smoothly once Discord's real UI (or HakecordAuthOverlay) is ready.
+ * Displays the authentic rounded Hakecord app icon with a subtle glow and pulsing dots (no
+ * plain text), then fades out smoothly once Discord's UI or HakecordAuthOverlay is ready.
  */
 public final class HakecordSplashOverlay {
 
     private static final String TAG = "HakecordSplashOverlay";
     private static final String SPLASH_TAG = "hakecord_startup_splash_overlay";
-    private static final long MIN_SHOW_MS = 1200L;
-    private static final long MAX_SHOW_MS = 3800L;
-    private static final long POLL_MS = 280L;
+    private static final long MIN_SHOW_MS = 1000L;
+    private static final long MAX_SHOW_MS = 3500L;
+    private static final long POLL_MS = 260L;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static boolean shownOnce;
@@ -82,53 +79,57 @@ public final class HakecordSplashOverlay {
             overlay.addView(scrim, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-            // Centered authentic HAKE mascot + title + pulsing dots
+            // Centered authentic rounded Hakecord app icon (no normal-font text) + pulsing dots
             LinearLayout center = new LinearLayout(activity);
             center.setOrientation(LinearLayout.VERTICAL);
             center.setGravity(Gravity.CENTER);
 
-            int mascotRes = HakecordTheme.resolveDrawable(activity, "bluecord_logo_big");
-            if (mascotRes != 0) {
-                ImageView mascot = new ImageView(activity);
-                mascot.setImageResource(mascotRes);
-                mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                int mw = Math.round(196 * density);
-                int mh = Math.round(145 * density);
-                LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(mw, mh);
-                mLp.bottomMargin = Math.round(10 * density);
-                center.addView(mascot, mLp);
+            int iconSize = Math.round(124 * density);
+            FrameLayout iconFrame = new FrameLayout(activity);
+            GradientDrawable halo = new GradientDrawable();
+            halo.setShape(GradientDrawable.RECTANGLE);
+            halo.setCornerRadius(32f * density);
+            halo.setColor(0x285cb8ff);
+            iconFrame.setBackground(halo);
+            int pad = Math.round(8 * density);
+            iconFrame.setPadding(pad, pad, pad, pad);
 
-                ObjectAnimator bob = ObjectAnimator.ofPropertyValuesHolder(
-                        mascot,
-                        PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -8f * density, 0f),
-                        PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.03f, 1f),
-                        PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.03f, 1f));
-                bob.setDuration(1400L);
-                bob.setRepeatCount(ValueAnimator.INFINITE);
-                bob.setInterpolator(new AccelerateDecelerateInterpolator());
-                bob.start();
+            int iconRes = HakecordTheme.resolveDrawable(activity, "hake_splash_icon");
+            if (iconRes == 0) {
+                iconRes = HakecordTheme.resolveDrawable(activity, "hake_about_icon");
             }
+            if (iconRes == 0) {
+                iconRes = HakecordTheme.resolveDrawable(activity, "bluecord_logo_big");
+            }
+            if (iconRes != 0) {
+                ImageView iconView = new ImageView(activity);
+                iconView.setImageResource(iconRes);
+                iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                if (Build.VERSION.SDK_INT >= 21) {
+                    iconView.setElevation(10f * density);
+                }
+                iconFrame.addView(iconView, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
+            }
+            LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            fLp.bottomMargin = Math.round(24 * density);
+            center.addView(iconFrame, fLp);
 
-            TextView title = new TextView(activity);
-            title.setText("Hakecord");
-            title.setTextColor(Color.WHITE);
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f);
-            title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-            title.setGravity(Gravity.CENTER);
-            center.addView(title);
-
-            TextView sub = new TextView(activity);
-            sub.setText("Your Discord, Your Way \u2661");
-            sub.setTextColor(0xff9ad0ff);
-            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-            sub.setGravity(Gravity.CENTER);
-            sub.setPadding(0, Math.round(4 * density), 0, Math.round(22 * density));
-            center.addView(sub);
+            final ObjectAnimator breathe = ObjectAnimator.ofPropertyValuesHolder(
+                    iconFrame,
+                    PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -6f * density, 0f),
+                    PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.045f, 1f),
+                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.045f, 1f));
+            breathe.setDuration(1350L);
+            breathe.setRepeatCount(ValueAnimator.INFINITE);
+            breathe.setInterpolator(new AccelerateDecelerateInterpolator());
+            breathe.start();
 
             // 3 bouncing sky-blue dots
             LinearLayout dots = new LinearLayout(activity);
             dots.setOrientation(LinearLayout.HORIZONTAL);
             dots.setGravity(Gravity.CENTER);
+            final ObjectAnimator[] dotAnims = new ObjectAnimator[3];
             for (int i = 0; i < 3; i++) {
                 View dot = new View(activity);
                 dot.setBackground(HakecordTheme.cardDrawable(activity, 0xff6eb6ff, 0, 999f));
@@ -136,11 +137,12 @@ public final class HakecordSplashOverlay {
                         Math.round(9 * density), Math.round(9 * density));
                 dLp.setMargins(Math.round(5 * density), 0, Math.round(5 * density), 0);
                 dots.addView(dot, dLp);
-                ObjectAnimator pulse = ObjectAnimator.ofFloat(dot, View.ALPHA, 0.35f, 1f, 0.35f);
-                pulse.setDuration(900L);
-                pulse.setStartDelay(i * 180L);
+                ObjectAnimator pulse = ObjectAnimator.ofFloat(dot, View.ALPHA, 0.30f, 1f, 0.30f);
+                pulse.setDuration(880L);
+                pulse.setStartDelay(i * 170L);
                 pulse.setRepeatCount(ValueAnimator.INFINITE);
                 pulse.start();
+                dotAnims[i] = pulse;
             }
             center.addView(dots);
 
@@ -165,13 +167,17 @@ public final class HakecordSplashOverlay {
                 if (authView != null && authView.getVisibility() == View.VISIBLE) {
                     authVisible = true;
                 }
-                boolean ready = elapsed >= MIN_SHOW_MS && (authVisible || elapsed >= 2200L);
+                boolean ready = elapsed >= MIN_SHOW_MS && (authVisible || elapsed >= 2000L);
                 if (ready || elapsed >= MAX_SHOW_MS) {
                     overlay.animate()
                             .alpha(0f)
-                            .setDuration(280L)
+                            .setDuration(260L)
                             .withEndAction(() -> {
                                 try {
+                                    breathe.cancel();
+                                    for (ObjectAnimator a : dotAnims) {
+                                        if (a != null) a.cancel();
+                                    }
                                     if (overlay.getParent() instanceof ViewGroup) {
                                         ((ViewGroup) overlay.getParent()).removeView(overlay);
                                     }

@@ -173,31 +173,36 @@ public class HakecordSettingsActivity extends Activity {
         pageHost.removeAllViews();
 
         View built;
-        switch (page) {
-            case PAGE_CORE:
-                built = buildCorePage();
-                break;
-            case PAGE_PLUGINS:
-                built = buildPluginsPage();
-                break;
-            case PAGE_THEMES:
-                built = buildThemesPage();
-                break;
-            case PAGE_CSS:
-                built = buildCssPage();
-                break;
-            case PAGE_APPEARANCE:
-                built = buildAppearancePage();
-                break;
-            case PAGE_EMOTES:
-                built = buildEmotesPage();
-                break;
-            case PAGE_ABOUT:
-                built = buildAboutPage();
-                break;
-            default:
-                built = buildHubPage();
-                break;
+        try {
+            switch (page) {
+                case PAGE_CORE:
+                    built = buildCorePage();
+                    break;
+                case PAGE_PLUGINS:
+                    built = buildPluginsPage();
+                    break;
+                case PAGE_THEMES:
+                    built = buildThemesPage();
+                    break;
+                case PAGE_CSS:
+                    built = buildCssPage();
+                    break;
+                case PAGE_APPEARANCE:
+                    built = buildAppearancePage();
+                    break;
+                case PAGE_EMOTES:
+                    built = buildEmotesPage();
+                    break;
+                case PAGE_ABOUT:
+                    built = buildAboutPage();
+                    break;
+                default:
+                    built = buildHubPage();
+                    break;
+            }
+        } catch (Throwable t) {
+            LogUtils.log(TAG, "showPage failed for " + page, t);
+            built = buildErrorPage(page, t);
         }
         pageHost.addView(built, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -205,6 +210,24 @@ public class HakecordSettingsActivity extends Activity {
         ));
         pageHost.setAlpha(0.88f);
         pageHost.animate().alpha(1f).setDuration(140).start();
+    }
+
+    private View buildErrorPage(String page, Throwable t) {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(20), dp(24), dp(20), dp(24));
+        content.addView(HakecordTheme.makeText(this,
+                "Could not open " + page, 18f, Color.WHITE, true));
+        TextView detail = HakecordTheme.makeText(this,
+                t == null ? "Unknown error" : (t.getClass().getSimpleName() + ": " + t.getMessage()),
+                12.5f, HakecordTheme.TEXT_SECONDARY, false);
+        detail.setPadding(0, dp(8), 0, dp(18));
+        content.addView(detail);
+        TextView backBtn = HakecordTheme.makeButton3D(
+                this, "Go Back", HakecordTheme.getAccentColor(), 12f, 4f, 14f);
+        backBtn.setOnClickListener(v -> onBackPressed());
+        content.addView(backBtn, HakecordTheme.matchWrap());
+        return wrapInScrollPage(buildTopBar("Error", false, 0, null), content);
     }
 
     private void markRestartNeeded() {
@@ -695,7 +718,7 @@ public class HakecordSettingsActivity extends Activity {
     private View buildPluginsPage() {
         LinearLayout content = new LinearLayout(this);
 
-        // Search box (hidden until search icon pressed or query non-empty)
+        // BetterDiscord-style inset search bar
         final EditText searchBox = new EditText(this);
         searchBox.setHint("Search plugins...");
         searchBox.setHintTextColor(HakecordTheme.TEXT_MUTED);
@@ -704,18 +727,18 @@ public class HakecordSettingsActivity extends Activity {
         searchBox.setSingleLine(true);
         searchBox.setPadding(dp(14), dp(10), dp(14), dp(10));
         searchBox.setBackground(HakecordTheme.cardDrawable(
-                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), 14f));
+                this, 0xff10182b, HakecordTheme.getCardBorderColor(), 12f));
         searchBox.setText(pluginQuery);
-        searchBox.setVisibility(pluginQuery.isEmpty() ? View.GONE : View.VISIBLE);
         LinearLayout.LayoutParams sLp = HakecordTheme.matchWrap();
         sLp.bottomMargin = dp(10);
         content.addView(searchBox, sLp);
 
-        // Segmented filter pills: All | Enabled | Disabled
+        // BetterDiscord-style toolbar row: filter tabs + quick All On / All Off actions
         LinearLayout filterRow = new LinearLayout(this);
         filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        filterRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams fLp = HakecordTheme.matchWrap();
-        fLp.bottomMargin = dp(12);
+        fLp.bottomMargin = dp(10);
         content.addView(filterRow, fLp);
 
         final LinearLayout listBox = new LinearLayout(this);
@@ -731,17 +754,34 @@ public class HakecordSettingsActivity extends Activity {
                 TextView pill = HakecordTheme.makeButton3D(
                         this, t,
                         active ? HakecordTheme.getAccentColor() : 0xff2b395c,
-                        12f, active ? 3.5f : 3f, 12.5f
+                        10f, active ? 3.5f : 3f, 12f
                 );
-                pill.setPadding(dp(14), dp(7), dp(14), dp(10));
+                pill.setPadding(dp(12), dp(6), dp(12), dp(9));
                 pill.setOnClickListener(v -> {
                     pluginFilter = t;
                     renderRef[0].run();
                 });
                 LinearLayout.LayoutParams pLp = HakecordTheme.wrapWrap();
-                pLp.setMarginEnd(dp(8));
+                pLp.setMarginEnd(dp(6));
                 filterRow.addView(pill, pLp);
             }
+
+            View flexSpacer = new View(this);
+            filterRow.addView(flexSpacer, new LinearLayout.LayoutParams(0, 1, 1f));
+
+            TextView enableAllBtn = HakecordTheme.makeButton3D(
+                    this, "All On", 0xff1f78c8, 10f, 3f, 11f);
+            enableAllBtn.setPadding(dp(10), dp(6), dp(10), dp(9));
+            enableAllBtn.setOnClickListener(v -> setAllPluginsEnabled(true, renderRef[0]));
+            LinearLayout.LayoutParams eaLp = HakecordTheme.wrapWrap();
+            eaLp.setMarginEnd(dp(5));
+            filterRow.addView(enableAllBtn, eaLp);
+
+            TextView disableAllBtn = HakecordTheme.makeButton3D(
+                    this, "All Off", 0xff364362, 10f, 3f, 11f);
+            disableAllBtn.setPadding(dp(10), dp(6), dp(10), dp(9));
+            disableAllBtn.setOnClickListener(v -> setAllPluginsEnabled(false, renderRef[0]));
+            filterRow.addView(disableAllBtn, HakecordTheme.wrapWrap());
 
             listBox.removeAllViews();
             String q = pluginQuery.trim().toLowerCase(Locale.US);
@@ -784,15 +824,31 @@ public class HakecordSettingsActivity extends Activity {
         renderRef[0].run();
 
         View topBar = buildTopBar("Plugins", false, HakecordTheme.HakeGlyph.SEARCH, v -> {
-            if (searchBox.getVisibility() == View.VISIBLE) {
-                searchBox.setVisibility(View.GONE);
+            if (searchBox.getText() != null && searchBox.getText().length() > 0) {
                 searchBox.setText("");
             } else {
-                searchBox.setVisibility(View.VISIBLE);
                 searchBox.requestFocus();
             }
         });
         return wrapInScrollPage(topBar, content);
+    }
+
+    private void setAllPluginsEnabled(boolean enabled, Runnable refresh) {
+        Prefs.setString(PreferenceKeys.ANTI_DELETE_MODE, enabled ? "Block Delete" : "Off");
+        Prefs.setString(PreferenceKeys.ANTI_EDIT_MODE, enabled ? "Show Edit" : "Off");
+        Prefs.setBoolean(PreferenceKeys.HIDE_REACTION_DELETE, enabled);
+        Prefs.setString(PreferenceKeys.EMOTE_MODE, enabled ? "Nitro Spoof" : "Off");
+        Prefs.setBoolean(PreferenceKeys.COLOR_ANIMATE_MESSAGE, enabled);
+        Prefs.setBoolean(PreferenceKeys.COLOR_ANIMATE_TYPING, enabled);
+        Prefs.setString(PreferenceKeys.COLOR_MODE, enabled ? "Custom Colors" : "Default");
+        Prefs.setBoolean(PreferenceKeys.REMOVE_GIFT_BUTTON, enabled);
+        Prefs.setBoolean(PreferenceKeys.HIDE_CALL_BUTTONS, enabled);
+        Prefs.setBoolean(PreferenceKeys.HIDE_INVITE_BUTTON, enabled);
+        Prefs.setBoolean(PreferenceKeys.RESIZE_ICONS, enabled);
+        Prefs.setBoolean(PreferenceKeys.MARQUEE_NAMES, enabled);
+        markRestartNeeded();
+        ToastUtil.customToast(this, enabled ? "Enabled all plugins" : "Disabled all plugins");
+        refresh.run();
     }
 
     private void addPluginCategory(LinearLayout host, String headerTitle,
@@ -808,55 +864,93 @@ public class HakecordSettingsActivity extends Activity {
         }
         if (items.isEmpty()) return;
         host.addView(HakecordTheme.makeCategoryHeader(this, headerTitle));
-        LinearLayout group = HakecordTheme.makeCategoryGroup(this);
-        for (int i = 0; i < items.size(); i++) {
-            if (i > 0) HakecordTheme.addGroupDivider(this, group, 58);
-            PluginDef pd = items.get(i);
-            group.addView(makeGroupedPluginRow(pd));
+        for (PluginDef pd : items) {
+            host.addView(makeBetterDiscordPluginCard(headerTitle, pd));
         }
-        host.addView(group);
     }
 
-    private View makeGroupedPluginRow(PluginDef pd) {
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setPadding(dp(14), dp(12), dp(14), dp(12));
+    /**
+     * BetterDiscord-inspired two-tone elevated plugin card: darker top header strip with icon,
+     * title, ON/OFF status dot and vector 3D blue toggle; lighter body with description and
+     * footer containing category label and tactile 3D Settings button.
+     */
+    private View makeBetterDiscordPluginCard(String category, PluginDef pd) {
+        int cardRadius = Math.max(10, HakecordTheme.getCardRadiusDp() - 2);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(HakecordTheme.cardDrawable(
+                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), cardRadius));
+        if (Build.VERSION.SDK_INT >= 21) {
+            card.setClipToOutline(true);
+            card.setElevation(dp(2));
+        }
 
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
+        // Darker header strip (matching BetterDiscord #202225 card header contrast)
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(12), dp(10), dp(12), dp(10));
+        header.setBackgroundColor(HakecordTheme.darken(HakecordTheme.getCardColor(), 0.72f));
 
         View badge = HakecordTheme.iconBadge(this, pd.glyph,
-                HakecordTheme.withAlpha(pd.color, 0x2e), pd.color, 34);
-        ((LinearLayout.LayoutParams) badge.getLayoutParams()).setMarginEnd(dp(12));
-        top.addView(badge);
+                HakecordTheme.withAlpha(pd.color, 0x33), pd.color, 30);
+        ((LinearLayout.LayoutParams) badge.getLayoutParams()).setMarginEnd(dp(10));
+        header.addView(badge);
 
-        LinearLayout textCol = new LinearLayout(this);
-        textCol.setOrientation(LinearLayout.VERTICAL);
-        textCol.addView(HakecordTheme.makeText(this, pd.title, 14.5f, Color.WHITE, true));
-        TextView d = HakecordTheme.makeText(this, pd.desc, 11.8f, HakecordTheme.TEXT_SECONDARY, false);
-        d.setPadding(0, dp(2), dp(8), 0);
-        textCol.addView(d);
-        top.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout titleWrap = new LinearLayout(this);
+        titleWrap.setOrientation(LinearLayout.VERTICAL);
+        titleWrap.addView(HakecordTheme.makeText(this, pd.title, 14.5f, Color.WHITE, true));
+        final TextView stateTv = HakecordTheme.makeText(
+                this, pd.enabled ? "ENABLED" : "DISABLED", 9.5f,
+                pd.enabled ? HakecordTheme.SKY_HIGHLIGHT : HakecordTheme.TEXT_MUTED, true);
+        stateTv.setLetterSpacing(0.06f);
+        titleWrap.addView(stateTv);
+        header.addView(titleWrap, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         HakecordTheme.HakeToggle toggle = new HakecordTheme.HakeToggle(this, pd.enabled);
-        toggle.setOnToggleListener(pd.onToggle);
-        top.addView(toggle);
-        wrap.addView(top, HakecordTheme.matchWrap());
+        toggle.setOnToggleListener(checked -> {
+            stateTv.setText(checked ? "ENABLED" : "DISABLED");
+            stateTv.setTextColor(checked ? HakecordTheme.SKY_HIGHLIGHT : HakecordTheme.TEXT_MUTED);
+            pd.onToggle.onChanged(checked);
+        });
+        header.addView(toggle);
+        card.addView(header, HakecordTheme.matchWrap());
+
+        // Subtle divider separating header strip from body
+        View sep = new View(this);
+        sep.setBackgroundColor(HakecordTheme.withAlpha(HakecordTheme.getCardBorderColor(), 0xaa));
+        card.addView(sep, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
+        // Body with description
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(14), dp(10), dp(14), dp(10));
+        TextView d = HakecordTheme.makeText(this, pd.desc, 12.2f, HakecordTheme.TEXT_SECONDARY, false);
+        body.addView(d, HakecordTheme.matchWrap());
+
+        // Footer row
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setPadding(0, dp(pd.settingsClick != null ? 10 : 6), 0, 0);
+
+        TextView meta = HakecordTheme.makeText(this, category, 11f, HakecordTheme.TEXT_MUTED, false);
+        footer.addView(meta, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (pd.settingsClick != null) {
-            LinearLayout bottom = new LinearLayout(this);
-            bottom.setOrientation(LinearLayout.HORIZONTAL);
-            bottom.setGravity(Gravity.END);
-            bottom.setPadding(0, dp(8), 0, 0);
             TextView btn = HakecordTheme.makeButton3D(this, "Settings  \u203a",
-                    0xff33508a, 10f, 3f, 11.5f);
+                    0xff2568c9, 10f, 3f, 11.5f);
             btn.setPadding(dp(14), dp(5), dp(14), dp(8));
             btn.setOnClickListener(pd.settingsClick);
-            bottom.addView(btn);
-            wrap.addView(bottom, HakecordTheme.matchWrap());
+            footer.addView(btn);
         }
-        return wrap;
+        body.addView(footer, HakecordTheme.matchWrap());
+        card.addView(body, HakecordTheme.matchWrap());
+
+        LinearLayout.LayoutParams lp = HakecordTheme.matchWrap();
+        lp.bottomMargin = dp(11);
+        card.setLayoutParams(lp);
+        return card;
     }
 
     private List<PluginDef> collectPlugins() {
@@ -1466,9 +1560,22 @@ public class HakecordSettingsActivity extends Activity {
             tile.addView(lbl);
             tile.setClickable(true);
             tile.setOnClickListener(v -> {
-                switchLauncherAlias(alias);
-                ToastUtil.customToast(this, "App icon set to " + label);
-                showPage(PAGE_APPEARANCE, false);
+                if (alias.equals(activeAlias)) {
+                    ToastUtil.customToast(this, label + " icon is already active");
+                    return;
+                }
+                Dialogs.newBuilder(this)
+                        .setTitle("Switch App Icon?")
+                        .setMessage("Change the launcher icon to " + label + "? Some launchers (like MIUI) may briefly close or refresh Hakecord when updating the icon.")
+                        .setNegativeButton("Cancel")
+                        .setPositiveButton("Switch", (d, w) -> {
+                            boolean ok = switchLauncherAlias(alias);
+                            ToastUtil.customToast(this, ok
+                                    ? "App icon set to " + label
+                                    : "Could not switch icon on this device");
+                            pageHost.postDelayed(() -> showPage(PAGE_APPEARANCE, false), 120L);
+                        })
+                        .showSafely();
             });
             LinearLayout.LayoutParams tlLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             if (i < APP_ICON_ALIASES.length - 1) tlLp.setMarginEnd(dp(6));
@@ -1501,8 +1608,12 @@ public class HakecordSettingsActivity extends Activity {
         sb.setMax(100);
         sb.setProgress(curOpacity);
         if (Build.VERSION.SDK_INT >= 21) {
-            sb.setProgressTintList(android.content.res.ColorStateList.valueOf(HakecordTheme.getAccentColor()));
-            sb.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+            try {
+                sb.setProgressTintList(android.content.res.ColorStateList.valueOf(HakecordTheme.getAccentColor()));
+                sb.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+            } catch (Throwable t) {
+                LogUtils.log(TAG, "SeekBar tint failed", t);
+            }
         }
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -1533,7 +1644,7 @@ public class HakecordSettingsActivity extends Activity {
                     Prefs.setBoolean(HakecordTheme.KEY_ROUNDED_CORNERS, on);
                     Prefs.setBoolean(PreferenceKeys.SQUARE_PICTURES, !on);
                     markRestartNeeded();
-                    showPage(PAGE_APPEARANCE, false);
+                    pageHost.postDelayed(() -> showPage(PAGE_APPEARANCE, false), 190L);
                 },
                 null
         ));
@@ -1542,30 +1653,53 @@ public class HakecordSettingsActivity extends Activity {
     }
 
     private String getActiveLauncherAlias() {
-        PackageManager pm = getPackageManager();
-        String pkg = getPackageName();
-        for (String alias : APP_ICON_ALIASES) {
-            int state = pm.getComponentEnabledSetting(new ComponentName(pkg, alias));
-            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                return alias;
+        try {
+            String saved = Prefs.getString("hake.app.icon.alias", null);
+            if (saved != null) {
+                for (String alias : APP_ICON_ALIASES) {
+                    if (alias.equals(saved)) {
+                        return saved;
+                    }
+                }
             }
+            PackageManager pm = getPackageManager();
+            String pkg = getPackageName();
+            for (String alias : APP_ICON_ALIASES) {
+                int state = pm.getComponentEnabledSetting(new ComponentName(pkg, alias));
+                if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                    return alias;
+                }
+            }
+        } catch (Throwable t) {
+            LogUtils.log(TAG, "getActiveLauncherAlias failed", t);
         }
         return APP_ICON_ALIASES[0];
     }
 
-    private void switchLauncherAlias(String targetAlias) {
+    private boolean switchLauncherAlias(String targetAlias) {
         try {
             PackageManager pm = getPackageManager();
             String pkg = getPackageName();
+            // Always enable target FIRST so the package never briefly has 0 launcher aliases
+            pm.setComponentEnabledSetting(
+                    new ComponentName(pkg, targetAlias),
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP);
+            Prefs.setString("hake.app.icon.alias", targetAlias);
             for (String alias : APP_ICON_ALIASES) {
-                int state = alias.equals(targetAlias)
-                        ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-                pm.setComponentEnabledSetting(new ComponentName(pkg, alias),
-                        state, PackageManager.DONT_KILL_APP);
+                if (alias.equals(targetAlias)) continue;
+                ComponentName cn = new ComponentName(pkg, alias);
+                if (pm.getComponentEnabledSetting(cn) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                    pm.setComponentEnabledSetting(
+                            cn,
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                            PackageManager.DONT_KILL_APP);
+                }
             }
+            return true;
         } catch (Throwable t) {
             LogUtils.log(TAG, "switchLauncherAlias failed", t);
+            return false;
         }
     }
 
