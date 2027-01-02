@@ -85,6 +85,20 @@ public class BlueSettingsActivity extends Activity implements SharedPreferences.
 
     @Override
     protected void onCreate(Bundle bundle) {
+        Intent incoming = getIntent();
+        boolean legacy = incoming != null && (incoming.getBooleanExtra("legacy", false)
+                || incoming.getIntExtra(EXTRA_PREF_KEY, 0) != 0);
+        if (!legacy) {
+            super.onCreate(bundle);
+            try {
+                startActivity(new Intent(this, mods.ui.HakecordSettingsActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            } catch (Throwable t) {
+                LogUtils.log("BlueSettingsActivity", "failed to open HakecordSettingsActivity", t);
+            }
+            finish();
+            return;
+        }
         setTheme(AntiDiscordRebrand.isEnabled() ? com.bluecord.R.style.PrefsTheme_NoRebrand : com.bluecord.R.style.PrefsTheme);
         super.onCreate(bundle);
 

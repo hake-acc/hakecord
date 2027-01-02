@@ -1054,7 +1054,14 @@ public final class HakeRNHooks {
      * Called from the React Native image border radius setters.
      */
     public static float fixImageRadius(float radius) {
-        return squarePictures ? 0f : radius;
+        if (squarePictures) {
+            return 0f;
+        }
+        int cssRadius = Prefs.getInt(mods.ui.HakecordTheme.KEY_CUSTOM_CSS_RADIUS, -1);
+        if (cssRadius >= 0 && radius > 0f) {
+            return Math.min(radius, (float) cssRadius);
+        }
+        return radius;
     }
 
     /**
@@ -1129,17 +1136,40 @@ public final class HakeRNHooks {
             if (alpha == 0) {
                 return color;
             }
+            int rgb = color & 0x00ffffff;
+            String preset = mods.ui.HakecordTheme.getThemePreset();
+            int customAccent = mods.ui.HakecordTheme.getAccentColor();
+            boolean stockPreset = mods.ui.HakecordTheme.PRESET_STOCK.equals(preset);
+            // Remap Discord blurple buttons/accents to the user's selected Hakecord accent color
+            if ((!stockPreset || Prefs.getInt(mods.ui.HakecordTheme.KEY_ACCENT_COLOR, 0) != 0)
+                    && (rgb == 0x5865f2 || rgb == 0x4752c4 || rgb == 0x7289da)) {
+                return (alpha << 24) | (customAccent & 0x00ffffff);
+            }
             int mode = Prefs.getInt(PreferenceKeys.BACKGROUND_MODE, Background.MODE_OFF);
-            if (mode == Background.MODE_OFF || !isDiscordSurfaceColor(color)) {
+            if (!isDiscordSurfaceColor(color)) {
                 return color;
+            }
+            if (mode == Background.MODE_OFF) {
+                if (stockPreset) {
+                    return color;
+                }
+                // Apply designer midnight-navy / preset surfaces across Discord 359
+                int luma = ((rgb >> 16) & 0xff) + ((rgb >> 8) & 0xff) + (rgb & 0xff);
+                int mapped = luma <= 115
+                        ? mods.ui.HakecordTheme.getCanvasColor()
+                        : mods.ui.HakecordTheme.getCardColor();
+                return (alpha << 24) | (mapped & 0x00ffffff);
             }
             if (mode == Background.MODE_COLOR) {
                 int custom = Prefs.getInt(PreferenceKeys.BACKGROUND_COLOR, Color.BLACK);
-                return Color.rgb(Color.red(custom), Color.green(custom), Color.blue(custom));
+                return (alpha << 24) | (custom & 0x00ffffff);
             }
             if (mode == Background.MODE_FILE
                     && (backgroundImageReady || hasBackgroundImage())) {
-                return color & 0x00ffffff;
+                int opacity = Prefs.getInt(mods.ui.HakecordTheme.KEY_BG_OPACITY, 80);
+                int surfaceAlpha = Math.round(Math.max(0, Math.min(100, opacity)) * 2.15f);
+                int base = stockPreset ? rgb : (mods.ui.HakecordTheme.getCanvasColor() & 0x00ffffff);
+                return (surfaceAlpha << 24) | base;
             }
         } catch (Throwable e) {
             LogUtils.log(TAG, "mapBackgroundColor failed", e);

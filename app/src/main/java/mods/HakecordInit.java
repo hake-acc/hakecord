@@ -28,6 +28,9 @@ import mods.activity.BlueSettingsActivity;
 import mods.preference.Prefs;
 import mods.preference.QuickAccessPrefs;
 import mods.rn.HakeRNHooks;
+import mods.ui.HakecordAuthOverlay;
+import mods.ui.HakecordSettingsDock;
+import mods.ui.HakecordTheme;
 import mods.utils.LogUtils;
 import mods.view.Colors;
 
@@ -117,7 +120,19 @@ public final class HakecordInit {
             LogUtils.log(TAG, "applyActivityBackground failed", e);
         }
 
-        if (Build.VERSION.SDK_INT >= 21) {
+        try {
+            HakecordSettingsDock.attach(activity);
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "HakecordSettingsDock attach failed", e);
+        }
+
+        try {
+            HakecordAuthOverlay.attach(activity);
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "HakecordAuthOverlay attach failed", e);
+        }
+
+        if (Build.VERSION.SDK_INT >= 21 && HakecordTheme.isFloatingGearEnabled()) {
             try {
                 addFloatingButton(activity);
             } catch (Throwable e) {

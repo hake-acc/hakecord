@@ -1,0 +1,1710 @@
+package mods.ui;
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import java.io.File;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import mods.DiscordTools;
+import mods.activity.BlueSettingsActivity;
+import mods.colorpicker.ColorPickerView;
+import mods.colorpicker.builder.ColorPickerDialogBuilder;
+import mods.constants.PreferenceKeys;
+import mods.dialog.Dialogs;
+import mods.preference.Background;
+import mods.preference.CustomFont;
+import mods.preference.Prefs;
+import mods.rn.HakeRNHooks;
+import mods.ucrop.UCropUtils;
+import mods.utils.FileUtils;
+import mods.utils.IntentUtils;
+import mods.utils.LogUtils;
+import mods.utils.StoragePermissionUtils;
+import mods.utils.ToastUtil;
+
+/**
+ * Full redesigned Hakecord Settings suite matching the designer reference screens:
+ * Hub, Core, Plugins (with live search & All/Enabled/Disabled filter), Themes (Featured /
+ * My Themes / More with real wallpaper/surface presets), Custom CSS (syntax-highlighted editor
+ * mapped natively into HakeRNHooks), Appearance (accent swatches, real manifest app icons,
+ * opacity/blur slider, rounded corners), Emotes, and About.
+ */
+@SuppressWarnings({"unused", "deprecation"})
+public class HakecordSettingsActivity extends Activity {
+
+    private static final String TAG = "HakecordSettings";
+    private static final String PAGE_HUB = "hub";
+    private static final String PAGE_CORE = "core";
+    private static final String PAGE_PLUGINS = "plugins";
+    private static final String PAGE_THEMES = "themes";
+    private static final String PAGE_CSS = "css";
+    private static final String PAGE_APPEARANCE = "appearance";
+    private static final String PAGE_EMOTES = "emotes";
+    private static final String PAGE_ABOUT = "about";
+
+    private static final String GITHUB_URL = "https://github.com/hake-acc/hakecord";
+    private static final String RELEASES_URL = "https://github.com/hake-acc/hakecord/releases";
+    private static final String ISSUES_URL = "https://github.com/hake-acc/hakecord/issues";
+
+    private static final int REQ_PICK_WALLPAPER = 8101;
+    private static final int REQ_PICK_FONT = 8102;
+    private static final int REQ_CROP_WALLPAPER = BlueSettingsActivity.REQUEST_CODE_SET_BACKGROUND_UCROP;
+
+    private static final String[] APP_ICON_ALIASES = {
+            "com.discord.main.MainDefault",
+            "com.discord.main.MainBrandInverted",
+            "com.discord.main.MainBlurpleTwilight",
+            "com.discord.main.MainMidnightPrism",
+            "com.discord.main.MainColorWave"
+    };
+    private static final String[] APP_ICON_LABELS = {
+            "Crown", "Invert", "Twilight", "Prism", "Wave"
+    };
+
+    private FrameLayout root;
+    private LinearLayout pageHost;
+    private final Deque<String> backStack = new ArrayDeque<>();
+    private String currentPage = PAGE_HUB;
+    private boolean needsRestart;
+    private String pluginFilter = "All";
+    private String pluginQuery = "";
+    private String themeTab = "Featured";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        HakecordTheme.setupEdgeToEdge(this);
+
+        root = new FrameLayout(this);
+        root.setBackgroundColor(HakecordTheme.getCanvasColor());
+
+        pageHost = new LinearLayout(this);
+        pageHost.setOrientation(LinearLayout.VERTICAL);
+        pageHost.setBackgroundColor(Color.TRANSPARENT);
+        root.addView(pageHost, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        HakecordTheme.applySystemBarPadding(pageHost, 0);
+        setContentView(root);
+
+        String startPage = getIntent().getStringExtra("page");
+        showPage(startPage != null ? startPage : PAGE_HUB, false);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!backStack.isEmpty()) {
+            String prev = backStack.pop();
+            showPage(prev, false);
+            return;
+        }
+        finish();
+    }
+
+    @Override
+    public void finish() {
+        try {
+            HakeRNHooks.refreshConfig();
+        } catch (Throwable ignored) {
+        }
+        if (needsRestart) {
+            needsRestart = false;
+            DiscordTools.restartDiscord(this);
+        }
+        super.finish();
+    }
+
+    private void showPage(String page, boolean pushHistory) {
+        if (pushHistory && !page.equals(currentPage)) {
+            backStack.push(currentPage);
+        }
+        currentPage = page;
+        root.setBackgroundColor(HakecordTheme.getCanvasColor());
+        pageHost.removeAllViews();
+
+        View built;
+        switch (page) {
+            case PAGE_CORE:
+                built = buildCorePage();
+                break;
+            case PAGE_PLUGINS:
+                built = buildPluginsPage();
+                break;
+            case PAGE_THEMES:
+                built = buildThemesPage();
+                break;
+            case PAGE_CSS:
+                built = buildCssPage();
+                break;
+            case PAGE_APPEARANCE:
+                built = buildAppearancePage();
+                break;
+            case PAGE_EMOTES:
+                built = buildEmotesPage();
+                break;
+            case PAGE_ABOUT:
+                built = buildAboutPage();
+                break;
+            default:
+                built = buildHubPage();
+                break;
+        }
+        pageHost.addView(built, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        pageHost.setAlpha(0.88f);
+        pageHost.animate().alpha(1f).setDuration(140).start();
+    }
+
+    private void markRestartNeeded() {
+        needsRestart = true;
+        try {
+            HakeRNHooks.refreshConfig();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Shared Chrome Builders
+    // ---------------------------------------------------------------------------------------
+
+    private View buildTopBar(String title, boolean isRoot, int rightGlyph, View.OnClickListener rightClick) {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(8), dp(8), dp(8), dp(8));
+
+        View leftBtn = makeIconButton(
+                isRoot ? HakecordTheme.HakeGlyph.CLOSE : HakecordTheme.HakeGlyph.BACK,
+                HakecordTheme.TEXT_PRIMARY,
+                v -> onBackPressed()
+        );
+        bar.addView(leftBtn);
+
+        TextView titleTv = HakecordTheme.makeText(this, title, 18f, HakecordTheme.TEXT_PRIMARY, true);
+        titleTv.setGravity(Gravity.CENTER);
+        titleTv.setSingleLine(true);
+        titleTv.setEllipsize(TextUtils.TruncateAt.END);
+        bar.addView(titleTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (rightGlyph != 0 && rightClick != null) {
+            bar.addView(makeIconButton(rightGlyph, HakecordTheme.TEXT_PRIMARY, rightClick));
+        } else {
+            View spacer = new View(this);
+            bar.addView(spacer, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        }
+        return bar;
+    }
+
+    private View makeIconButton(int glyphType, int color, View.OnClickListener onClick) {
+        FrameLayout box = new FrameLayout(this);
+        box.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
+        box.setBackground(HakecordTheme.rippleCard(this, Color.TRANSPARENT, 0, 999f));
+        box.setClickable(true);
+        box.setOnClickListener(onClick);
+        HakecordTheme.HakeGlyph g = new HakecordTheme.HakeGlyph(this, glyphType, color);
+        box.addView(g, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
+        return box;
+    }
+
+    private LinearLayout wrapInScrollPage(View topBar, LinearLayout content) {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.addView(topBar, HakecordTheme.matchWrap());
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(6), dp(16), dp(24));
+        scroll.addView(content, HakecordTheme.matchWrap());
+
+        page.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        return page;
+    }
+
+    private View makeHubCard(int glyph, int badgeBg, String title, String subtitle,
+                             boolean highlight, View.OnClickListener onClick) {
+        int accent = HakecordTheme.getAccentColor();
+        int radius = HakecordTheme.getCardRadiusDp();
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), dp(14), dp(14), dp(14));
+        if (highlight) {
+            row.setBackground(HakecordTheme.rippleGradientCard(
+                    this,
+                    HakecordTheme.withAlpha(accent, 0xe8),
+                    HakecordTheme.darken(accent, 0.58f),
+                    HakecordTheme.withAlpha(HakecordTheme.SKY_HIGHLIGHT, 0x80),
+                    radius
+            ));
+        } else {
+            row.setBackground(HakecordTheme.rippleCard(
+                    this,
+                    HakecordTheme.getCardColor(),
+                    HakecordTheme.getCardBorderColor(),
+                    radius
+            ));
+        }
+
+        View badge = HakecordTheme.iconBadge(this, glyph, badgeBg, Color.WHITE, 42);
+        ((LinearLayout.LayoutParams) badge.getLayoutParams()).setMarginEnd(dp(14));
+        row.addView(badge);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        textCol.addView(HakecordTheme.makeText(this, title, 15.5f, Color.WHITE, true));
+        TextView sub = HakecordTheme.makeText(this, subtitle, 12.5f,
+                highlight ? 0xffe4eeff : HakecordTheme.TEXT_SECONDARY, false);
+        sub.setPadding(0, dp(2), 0, 0);
+        textCol.addView(sub);
+        row.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        HakecordTheme.HakeGlyph chev = new HakecordTheme.HakeGlyph(this,
+                HakecordTheme.HakeGlyph.CHEVRON,
+                highlight ? 0xffe4eeff : HakecordTheme.TEXT_SECONDARY);
+        row.addView(chev, new LinearLayout.LayoutParams(dp(18), dp(18)));
+
+        row.setClickable(true);
+        row.setOnClickListener(onClick);
+        LinearLayout.LayoutParams lp = HakecordTheme.matchWrap();
+        lp.bottomMargin = dp(10);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    private View makeToggleCard(int glyph, int badgeBg, String title, String desc,
+                                boolean initial, HakecordTheme.HakeToggle.OnToggleListener onChange,
+                                View.OnClickListener settingsClick) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(13), dp(14), dp(13));
+        card.setBackground(HakecordTheme.cardDrawable(
+                this,
+                HakecordTheme.getCardColor(),
+                HakecordTheme.getCardBorderColor(),
+                HakecordTheme.getCardRadiusDp()
+        ));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+
+        View badge = HakecordTheme.iconBadge(this, glyph, badgeBg, Color.WHITE, 40);
+        ((LinearLayout.LayoutParams) badge.getLayoutParams()).setMarginEnd(dp(12));
+        top.addView(badge);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        textCol.addView(HakecordTheme.makeText(this, title, 15f, Color.WHITE, true));
+        if (desc != null && !desc.isEmpty()) {
+            TextView d = HakecordTheme.makeText(this, desc, 12f, HakecordTheme.TEXT_SECONDARY, false);
+            d.setPadding(0, dp(2), dp(8), 0);
+            textCol.addView(d);
+        }
+        top.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        HakecordTheme.HakeToggle toggle = new HakecordTheme.HakeToggle(this, initial);
+        toggle.setOnToggleListener(onChange);
+        top.addView(toggle);
+        card.addView(top, HakecordTheme.matchWrap());
+
+        if (settingsClick != null) {
+            LinearLayout bottom = new LinearLayout(this);
+            bottom.setOrientation(LinearLayout.HORIZONTAL);
+            bottom.setGravity(Gravity.END);
+            bottom.setPadding(0, dp(10), 0, 0);
+
+            TextView btn = HakecordTheme.makePill(this, "Settings  \u203a",
+                    0xff283556, HakecordTheme.getCardBorderColor(), 0xffe0e8fa, 12f);
+            btn.setPadding(dp(14), dp(5), dp(14), dp(5));
+            btn.setOnClickListener(settingsClick);
+            bottom.addView(btn);
+            card.addView(bottom, HakecordTheme.matchWrap());
+        }
+
+        LinearLayout.LayoutParams lp = HakecordTheme.matchWrap();
+        lp.bottomMargin = dp(10);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private View makeSectionLabel(String label) {
+        TextView tv = HakecordTheme.makeText(this, label, 13f, HakecordTheme.SKY_HIGHLIGHT, true);
+        tv.setPadding(dp(4), dp(10), dp(4), dp(8));
+        return tv;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Page 1: Hub ("Hakecord Settings")
+    // ---------------------------------------------------------------------------------------
+
+    private View buildHubPage() {
+        LinearLayout content = new LinearLayout(this);
+
+        // Hero Banner Card — explicit height so plain overlays NEVER inflate to screenHeight!
+        FrameLayout hero = new FrameLayout(this);
+        int heroH = dp(122);
+        LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, heroH);
+        heroLp.bottomMargin = dp(14);
+        hero.setLayoutParams(heroLp);
+        hero.setBackground(HakecordTheme.gradientCardDrawable(
+                this, 0xff3b7bf6, 0xff67b7ff, 0x66a9dbff, 18f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            hero.setClipToOutline(true);
+            hero.setElevation(dp(4));
+        }
+
+        int bannerRes = HakecordTheme.resolveDrawable(this, "hake_banner");
+        if (bannerRes != 0) {
+            ImageView bannerImg = new ImageView(this);
+            bannerImg.setImageResource(bannerRes);
+            bannerImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            hero.addView(bannerImg, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        } else {
+            LinearLayout fallback = new LinearLayout(this);
+            fallback.setOrientation(LinearLayout.VERTICAL);
+            fallback.setGravity(Gravity.CENTER);
+            fallback.addView(HakecordTheme.makeText(this, "Hakecord", 26f, Color.WHITE, true));
+            fallback.addView(HakecordTheme.makeText(this, "Your Discord, Your Way \u2661", 13f, 0xffeef6ff, false));
+            hero.addView(fallback, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        content.addView(hero);
+
+        int accent = HakecordTheme.getAccentColor();
+        content.addView(makeHubCard(HakecordTheme.HakeGlyph.GEAR, 0x33ffffff,
+                "Core", "General preferences", true,
+                v -> showPage(PAGE_CORE, true)));
+        content.addView(makeHubCard(HakecordTheme.HakeGlyph.PUZZLE, 0xff2f5ed4,
+                "Plugins", "Add powerful features", false,
+                v -> showPage(PAGE_PLUGINS, true)));
+        content.addView(makeHubCard(HakecordTheme.HakeGlyph.BRUSH, 0xff3b8de8,
+                "Themes", "Change the look & feel", false,
+                v -> showPage(PAGE_THEMES, true)));
+        content.addView(makeHubCard(HakecordTheme.HakeGlyph.CODE, 0xff366cd4,
+                "Custom CSS", "Take full control", false,
+                v -> showPage(PAGE_CSS, true)));
+        content.addView(makeHubCard(HakecordTheme.HakeGlyph.SLIDERS, accent,
+                "Appearance", "Accent color, icon & corners", false,
+                v -> showPage(PAGE_APPEARANCE, true)));
+        content.addView(makeHubCard(HakecordTheme.HakeGlyph.EMOTE, 0xffd9a72e,
+                "Emotes", "Manage your emotes", false,
+                v -> showPage(PAGE_EMOTES, true)));
+        content.addView(makeHubCard(HakecordTheme.HakeGlyph.INFO, 0xff3a7bd5,
+                "About", "App information", false,
+                v -> showPage(PAGE_ABOUT, true)));
+
+        // Footer version pill
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.VERTICAL);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(dp(16), dp(12), dp(16), dp(12));
+        footer.setBackground(HakecordTheme.cardDrawable(
+                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), 16f));
+
+        LinearLayout vRow = new LinearLayout(this);
+        vRow.setOrientation(LinearLayout.HORIZONTAL);
+        vRow.setGravity(Gravity.CENTER);
+        HakecordTheme.HakeGlyph crown = new HakecordTheme.HakeGlyph(
+                this, HakecordTheme.HakeGlyph.CROWN, HakecordTheme.GOLD_CROWN);
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(dp(16), dp(16));
+        cLp.setMarginEnd(dp(6));
+        vRow.addView(crown, cLp);
+        vRow.addView(HakecordTheme.makeText(this, "Hakecord v1.0.0 \u00b7 Discord 359.24",
+                13f, Color.WHITE, true));
+        footer.addView(vRow);
+
+        TextView heart = HakecordTheme.makeText(this, "Made with \u2661 for the community",
+                11.5f, HakecordTheme.TEXT_SECONDARY, false);
+        heart.setPadding(0, dp(3), 0, 0);
+        footer.addView(heart);
+        LinearLayout.LayoutParams fLp = HakecordTheme.matchWrap();
+        fLp.topMargin = dp(4);
+        content.addView(footer, fLp);
+
+        return wrapInScrollPage(
+                buildTopBar("Hakecord Settings", true, HakecordTheme.HakeGlyph.GEAR,
+                        v -> showPage(PAGE_CORE, true)),
+                content
+        );
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Page 2: Core
+    // ---------------------------------------------------------------------------------------
+
+    private View buildCorePage() {
+        LinearLayout content = new LinearLayout(this);
+        content.addView(makeSectionLabel("Integration & Startup"));
+
+        content.addView(makeToggleCard(
+                HakecordTheme.HakeGlyph.GEAR, HakecordTheme.getAccentColor(),
+                "Floating Quick Button",
+                "Optional draggable gear button over Discord. Off by default since Hakecord is integrated inside User Settings.",
+                HakecordTheme.isFloatingGearEnabled(),
+                checked -> {
+                    Prefs.setBoolean(HakecordTheme.KEY_FLOATING_GEAR, checked);
+                    markRestartNeeded();
+                    ToastUtil.customToast(this, checked
+                            ? "Floating gear enabled (restart to show)"
+                            : "Floating gear disabled (restart to hide)");
+                },
+                null
+        ));
+        content.addView(makeToggleCard(
+                HakecordTheme.HakeGlyph.SHIELD, 0xff3b7bf6,
+                "Save Settings on Logout",
+                "Keep all Hakecord preferences when logging out of Discord.",
+                Prefs.getBoolean(PreferenceKeys.PERSIST_PREFS, true),
+                checked -> Prefs.setBoolean(PreferenceKeys.PERSIST_PREFS, checked),
+                null
+        ));
+        content.addView(makeToggleCard(
+                HakecordTheme.HakeGlyph.BRUSH, 0xff5865f2,
+                "Revert Blurple Color",
+                "Use classic pre-rebrand Discord accent colors (restart required).",
+                Prefs.getBoolean(PreferenceKeys.REMOVE_DISCORD_REBRAND_V2, false),
+                checked -> {
+                    Prefs.setBoolean(PreferenceKeys.REMOVE_DISCORD_REBRAND_V2, checked);
+                    markRestartNeeded();
+                },
+                null
+        ));
+
+        content.addView(makeSectionLabel("Network & Utilities"));
+        content.addView(makeToggleCard(
+                HakecordTheme.HakeGlyph.SHIELD, 0xff2ad4c8,
+                "SNI Check Bypass",
+                "Helps connect to Discord on restricted networks.",
+                Prefs.getBoolean(PreferenceKeys.SNI_CHECK_BYPASS, false),
+                checked -> {
+                    Prefs.setBoolean(PreferenceKeys.SNI_CHECK_BYPASS, checked);
+                    markRestartNeeded();
+                },
+                null
+        ));
+        content.addView(makeHubCard(
+                HakecordTheme.HakeGlyph.EYE, 0xff2e86ff,
+                "Preview Welcome / Login UI", "View the classic Hakecord Welcome, Register & Login screen",
+                false, v -> HakecordAuthOverlay.showPreview(this)
+        ));
+        content.addView(makeHubCard(
+                HakecordTheme.HakeGlyph.GEAR, 0xff2f5ed4,
+                "Restart Hakecord", "Apply pending theme or hook changes immediately",
+                false, v -> DiscordTools.restartDiscord(this)
+        ));
+        content.addView(makeHubCard(
+                HakecordTheme.HakeGlyph.SLIDERS, 0xff3b4764,
+                "Legacy Preference List", "Open the classic preference screen (Account Switcher, Proxy, etc.)",
+                false, v -> {
+                    Intent i = new Intent(this, BlueSettingsActivity.class);
+                    i.putExtra("legacy", true);
+                    startActivity(i);
+                }
+        ));
+
+        return wrapInScrollPage(buildTopBar("Core", false, 0, null), content);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Page 3: Plugins (with live search + All/Enabled/Disabled pills)
+    // ---------------------------------------------------------------------------------------
+
+    private static final class PluginDef {
+        final String title;
+        final String desc;
+        final int glyph;
+        final int color;
+        final boolean enabled;
+        final HakecordTheme.HakeToggle.OnToggleListener onToggle;
+        final View.OnClickListener settingsClick;
+
+        PluginDef(String title, String desc, int glyph, int color, boolean enabled,
+                  HakecordTheme.HakeToggle.OnToggleListener onToggle,
+                  View.OnClickListener settingsClick) {
+            this.title = title;
+            this.desc = desc;
+            this.glyph = glyph;
+            this.color = color;
+            this.enabled = enabled;
+            this.onToggle = onToggle;
+            this.settingsClick = settingsClick;
+        }
+    }
+
+    private View buildPluginsPage() {
+        LinearLayout content = new LinearLayout(this);
+
+        // Search box (hidden until search icon pressed or query non-empty)
+        final EditText searchBox = new EditText(this);
+        searchBox.setHint("Search plugins...");
+        searchBox.setHintTextColor(HakecordTheme.TEXT_MUTED);
+        searchBox.setTextColor(Color.WHITE);
+        searchBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        searchBox.setSingleLine(true);
+        searchBox.setPadding(dp(14), dp(10), dp(14), dp(10));
+        searchBox.setBackground(HakecordTheme.cardDrawable(
+                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), 14f));
+        searchBox.setText(pluginQuery);
+        searchBox.setVisibility(pluginQuery.isEmpty() ? View.GONE : View.VISIBLE);
+        LinearLayout.LayoutParams sLp = HakecordTheme.matchWrap();
+        sLp.bottomMargin = dp(10);
+        content.addView(searchBox, sLp);
+
+        // Segmented filter pills: All | Enabled | Disabled
+        LinearLayout filterRow = new LinearLayout(this);
+        filterRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams fLp = HakecordTheme.matchWrap();
+        fLp.bottomMargin = dp(12);
+        content.addView(filterRow, fLp);
+
+        final LinearLayout listBox = new LinearLayout(this);
+        listBox.setOrientation(LinearLayout.VERTICAL);
+        content.addView(listBox, HakecordTheme.matchWrap());
+
+        final Runnable[] renderRef = new Runnable[1];
+        renderRef[0] = () -> {
+            filterRow.removeAllViews();
+            String[] tabs = {"All", "Enabled", "Disabled"};
+            for (String t : tabs) {
+                boolean active = t.equals(pluginFilter);
+                TextView pill = HakecordTheme.makePill(
+                        this, t,
+                        active ? HakecordTheme.getAccentColor() : HakecordTheme.getCardColor(),
+                        active ? 0 : HakecordTheme.getCardBorderColor(),
+                        active ? Color.WHITE : HakecordTheme.TEXT_SECONDARY,
+                        13f
+                );
+                pill.setOnClickListener(v -> {
+                    pluginFilter = t;
+                    renderRef[0].run();
+                });
+                LinearLayout.LayoutParams pLp = HakecordTheme.wrapWrap();
+                pLp.setMarginEnd(dp(8));
+                filterRow.addView(pill, pLp);
+            }
+
+            listBox.removeAllViews();
+            String q = pluginQuery.trim().toLowerCase(Locale.US);
+            for (PluginDef pd : collectPlugins()) {
+                if ("Enabled".equals(pluginFilter) && !pd.enabled) continue;
+                if ("Disabled".equals(pluginFilter) && pd.enabled) continue;
+                if (!q.isEmpty()
+                        && !pd.title.toLowerCase(Locale.US).contains(q)
+                        && !pd.desc.toLowerCase(Locale.US).contains(q)) {
+                    continue;
+                }
+                listBox.addView(makeToggleCard(pd.glyph, pd.color, pd.title, pd.desc,
+                        pd.enabled, pd.onToggle, pd.settingsClick));
+            }
+            if (listBox.getChildCount() == 0) {
+                TextView empty = HakecordTheme.makeText(this, "No matching plugins.", 13.5f,
+                        HakecordTheme.TEXT_SECONDARY, false);
+                empty.setGravity(Gravity.CENTER);
+                empty.setPadding(0, dp(32), 0, 0);
+                listBox.addView(empty);
+            }
+        };
+
+        searchBox.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                pluginQuery = s == null ? "" : s.toString();
+                renderRef[0].run();
+            }
+        });
+
+        renderRef[0].run();
+
+        View topBar = buildTopBar("Plugins", false, HakecordTheme.HakeGlyph.SEARCH, v -> {
+            if (searchBox.getVisibility() == View.VISIBLE) {
+                searchBox.setVisibility(View.GONE);
+                searchBox.setText("");
+            } else {
+                searchBox.setVisibility(View.VISIBLE);
+                searchBox.requestFocus();
+            }
+        });
+        return wrapInScrollPage(topBar, content);
+    }
+
+    private List<PluginDef> collectPlugins() {
+        List<PluginDef> list = new ArrayList<>();
+
+        String delMode = Prefs.getString(PreferenceKeys.ANTI_DELETE_MODE, "Off");
+        list.add(new PluginDef(
+                "Anti Message Delete",
+                "Keep deleted messages visible in red with (DELETED) tag.",
+                HakecordTheme.HakeGlyph.SHIELD, 0xffd94862,
+                delMode.startsWith("Block Delete"),
+                on -> {
+                    Prefs.setString(PreferenceKeys.ANTI_DELETE_MODE, on ? "Block Delete" : "Off");
+                    markRestartNeeded();
+                },
+                v -> showChoiceDialog("Anti Message Delete",
+                        new String[]{"Off", "Block Delete", "Block Delete + Log"},
+                        delMode,
+                        picked -> {
+                            Prefs.setString(PreferenceKeys.ANTI_DELETE_MODE, picked);
+                            markRestartNeeded();
+                            showPage(PAGE_PLUGINS, false);
+                        })
+        ));
+
+        String editMode = Prefs.getString(PreferenceKeys.ANTI_EDIT_MODE, "Off");
+        list.add(new PluginDef(
+                "Anti Message Edit",
+                "Stack previous message revisions above edited messages.",
+                HakecordTheme.HakeGlyph.CHAT, 0xff4b83f2,
+                editMode.startsWith("Show Edit"),
+                on -> {
+                    Prefs.setString(PreferenceKeys.ANTI_EDIT_MODE, on ? "Show Edit" : "Off");
+                    markRestartNeeded();
+                },
+                v -> showChoiceDialog("Anti Message Edit",
+                        new String[]{"Off", "Show Edit", "Show Edit + Log"},
+                        editMode,
+                        picked -> {
+                            Prefs.setString(PreferenceKeys.ANTI_EDIT_MODE, picked);
+                            markRestartNeeded();
+                            showPage(PAGE_PLUGINS, false);
+                        })
+        ));
+
+        list.add(new PluginDef(
+                "Anti Reaction Delete",
+                "Preserve reactions removed by other users in chat.",
+                HakecordTheme.HakeGlyph.SPARKLE, 0xff8b6eff,
+                Prefs.getBoolean(PreferenceKeys.HIDE_REACTION_DELETE, false),
+                on -> {
+                    Prefs.setBoolean(PreferenceKeys.HIDE_REACTION_DELETE, on);
+                    markRestartNeeded();
+                },
+                null
+        ));
+
+        String emoteMode = Prefs.getString(PreferenceKeys.EMOTE_MODE, "Off");
+        list.add(new PluginDef(
+                "Nitro Emoji Spoof",
+                "Unlock picker perks and send custom/animated emotes as CDN URLs.",
+                HakecordTheme.HakeGlyph.EMOTE, 0xffd9a72e,
+                emoteMode.startsWith("Nitro Spoof") || emoteMode.equalsIgnoreCase("Old Nitro Spoof"),
+                on -> {
+                    Prefs.setString(PreferenceKeys.EMOTE_MODE, on ? "Nitro Spoof" : "Off");
+                    markRestartNeeded();
+                },
+                v -> showPage(PAGE_EMOTES, true)
+        ));
+
+        list.add(new PluginDef(
+                "Rainbow Colors",
+                "Animate chat messages and the typing box with smooth rainbow colors.",
+                HakecordTheme.HakeGlyph.SPARKLE, 0xffec6fb5,
+                Prefs.getBoolean(PreferenceKeys.COLOR_ANIMATE_MESSAGE, false)
+                        || Prefs.getBoolean(PreferenceKeys.COLOR_ANIMATE_TYPING, false),
+                on -> {
+                    Prefs.setBoolean(PreferenceKeys.COLOR_ANIMATE_MESSAGE, on);
+                    Prefs.setBoolean(PreferenceKeys.COLOR_ANIMATE_TYPING, on);
+                    markRestartNeeded();
+                },
+                v -> showRainbowDialog()
+        ));
+
+        String colorMode = Prefs.getString(PreferenceKeys.COLOR_MODE, "Default");
+        list.add(new PluginDef(
+                "Text & Role Colors",
+                "Customize incoming, outgoing, author, and deleted text colors.",
+                HakecordTheme.HakeGlyph.BRUSH, 0xff3b8de8,
+                !"Default".equals(colorMode),
+                on -> {
+                    Prefs.setString(PreferenceKeys.COLOR_MODE, on ? "Custom Colors" : "Default");
+                    markRestartNeeded();
+                },
+                v -> showTextColorsDialog()
+        ));
+
+        list.add(new PluginDef(
+                "Custom Font",
+                "Override Discord typography with bundled or custom TTF fonts.",
+                HakecordTheme.HakeGlyph.CODE, 0xff2ad4c8,
+                !CustomFont.DEFAULT_VALUE.equals(Prefs.getString(PreferenceKeys.CUSTOM_FONT, CustomFont.DEFAULT_VALUE)),
+                on -> {
+                    if (!on) {
+                        Prefs.setString(PreferenceKeys.CUSTOM_FONT, CustomFont.DEFAULT_VALUE);
+                        markRestartNeeded();
+                    } else {
+                        pickCustomFont();
+                    }
+                },
+                v -> pickCustomFont()
+        ));
+
+        list.add(new PluginDef(
+                "Hide Gift Button",
+                "Remove the Nitro Gift button from the chat composer tray.",
+                HakecordTheme.HakeGlyph.EYE, 0xff5865f2,
+                Prefs.getBoolean(PreferenceKeys.REMOVE_GIFT_BUTTON, false),
+                on -> {
+                    Prefs.setBoolean(PreferenceKeys.REMOVE_GIFT_BUTTON, on);
+                    markRestartNeeded();
+                },
+                null
+        ));
+
+        list.add(new PluginDef(
+                "Hide Call & Invite Buttons",
+                "Prevent accidental voice/video calls and invite button taps.",
+                HakecordTheme.HakeGlyph.CLOSE, 0xfff28466,
+                Prefs.getBoolean(PreferenceKeys.HIDE_CALL_BUTTONS, false)
+                        || Prefs.getBoolean(PreferenceKeys.HIDE_INVITE_BUTTON, false),
+                on -> {
+                    Prefs.setBoolean(PreferenceKeys.HIDE_CALL_BUTTONS, on);
+                    Prefs.setBoolean(PreferenceKeys.HIDE_INVITE_BUTTON, on);
+                    markRestartNeeded();
+                },
+                null
+        ));
+
+        list.add(new PluginDef(
+                "High Quality & Static Icons",
+                "Load ?size=512 avatars/icons and optionally freeze animated avatars.",
+                HakecordTheme.HakeGlyph.GEAR, 0xff42d6a4,
+                Prefs.getBoolean(PreferenceKeys.RESIZE_ICONS, false),
+                on -> {
+                    Prefs.setBoolean(PreferenceKeys.RESIZE_ICONS, on);
+                    markRestartNeeded();
+                },
+                v -> showIconTweaksDialog()
+        ));
+
+        list.add(new PluginDef(
+                "Marquee Names",
+                "Scroll long channel names and usernames smoothly.",
+                HakecordTheme.HakeGlyph.CHEVRON, 0xff3a7bd5,
+                Prefs.getBoolean(PreferenceKeys.MARQUEE_NAMES, false),
+                on -> {
+                    Prefs.setBoolean(PreferenceKeys.MARQUEE_NAMES, on);
+                    markRestartNeeded();
+                },
+                null
+        ));
+
+        return list;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Page 4: Themes (Featured | My Themes | More)
+    // ---------------------------------------------------------------------------------------
+
+    private View buildThemesPage() {
+        LinearLayout content = new LinearLayout(this);
+
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams tLp = HakecordTheme.matchWrap();
+        tLp.bottomMargin = dp(14);
+        content.addView(tabRow, tLp);
+
+        LinearLayout cardList = new LinearLayout(this);
+        cardList.setOrientation(LinearLayout.VERTICAL);
+        content.addView(cardList, HakecordTheme.matchWrap());
+
+        final Runnable[] renderRef = new Runnable[1];
+        renderRef[0] = () -> {
+            tabRow.removeAllViews();
+            for (String tab : new String[]{"Featured", "My Themes", "More"}) {
+                boolean active = tab.equals(themeTab);
+                TextView pill = HakecordTheme.makePill(
+                        this, tab,
+                        active ? HakecordTheme.getAccentColor() : HakecordTheme.getCardColor(),
+                        active ? 0 : HakecordTheme.getCardBorderColor(),
+                        active ? Color.WHITE : HakecordTheme.TEXT_SECONDARY,
+                        13f
+                );
+                pill.setOnClickListener(v -> {
+                    themeTab = tab;
+                    renderRef[0].run();
+                });
+                LinearLayout.LayoutParams pLp = HakecordTheme.wrapWrap();
+                pLp.setMarginEnd(dp(8));
+                tabRow.addView(pill, pLp);
+            }
+
+            cardList.removeAllViews();
+            String current = HakecordTheme.getThemePreset();
+
+            if ("Featured".equals(themeTab) || "More".equals(themeTab)) {
+                cardList.addView(makeThemeCard(HakecordTheme.PRESET_HACKY_BLUE, "Hacky Blue",
+                        "By Hakecord Team", "hake_theme_blue", 0xff1b4ed8, 0xff6eb6ff,
+                        current.equals(HakecordTheme.PRESET_HACKY_BLUE), renderRef[0]));
+                cardList.addView(makeThemeCard(HakecordTheme.PRESET_MIDNIGHT, "Midnight Vibes",
+                        "By Community", "hake_theme_midnight", 0xff2b1b52, 0xff9b6bff,
+                        current.equals(HakecordTheme.PRESET_MIDNIGHT), renderRef[0]));
+                cardList.addView(makeThemeCard(HakecordTheme.PRESET_PASTEL, "Pastel Dream",
+                        "By Community", "hake_theme_pastel", 0xffa5d8ff, 0xffffc8e2,
+                        current.equals(HakecordTheme.PRESET_PASTEL), renderRef[0]));
+                cardList.addView(makeThemeCard(HakecordTheme.PRESET_DARK_MATTER, "Dark Matter",
+                        "By Community", "hake_theme_darkmatter", 0xff070a0f, 0xff2ad4c8,
+                        current.equals(HakecordTheme.PRESET_DARK_MATTER), renderRef[0]));
+                if ("More".equals(themeTab)) {
+                    cardList.addView(makeThemeCard(HakecordTheme.PRESET_STOCK, "Stock Discord",
+                            "By Discord", null, 0xff1e1f22, 0xff383a40,
+                            current.equals(HakecordTheme.PRESET_STOCK), renderRef[0]));
+                }
+            } else {
+                String path = Prefs.getString(PreferenceKeys.BACKGROUND_PATH, "");
+                cardList.addView(makeThemeCard(HakecordTheme.PRESET_HACKY_BLUE,
+                        path.isEmpty() ? "Active Wallpaper: Built-in" : "Custom Wallpaper",
+                        path.isEmpty() ? "hake_background.png" : new File(path).getName(),
+                        "hake_background", 0xff3b7bf6, 0xffa9dbff,
+                        Prefs.getInt(PreferenceKeys.BACKGROUND_MODE, Background.MODE_OFF) == Background.MODE_FILE,
+                        renderRef[0]));
+                cardList.addView(makeToggleCard(
+                        HakecordTheme.HakeGlyph.EYE, 0xff3b8de8,
+                        "Blur Background Wallpaper",
+                        "Improves chat text legibility over custom wallpapers.",
+                        Prefs.getBoolean(PreferenceKeys.BACKGROUND_BLUR, false),
+                        on -> {
+                            Prefs.setBoolean(PreferenceKeys.BACKGROUND_BLUR, on);
+                            markRestartNeeded();
+                        },
+                        null
+                ));
+            }
+        };
+        renderRef[0].run();
+
+        // Bottom "Pick Custom Wallpaper" / Theme Folder button
+        LinearLayout folderBtn = new LinearLayout(this);
+        folderBtn.setOrientation(LinearLayout.HORIZONTAL);
+        folderBtn.setGravity(Gravity.CENTER);
+        folderBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
+        folderBtn.setBackground(HakecordTheme.rippleCard(
+                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), 14f));
+        HakecordTheme.HakeGlyph folder = new HakecordTheme.HakeGlyph(
+                this, HakecordTheme.HakeGlyph.FOLDER, 0xfff5c84c);
+        LinearLayout.LayoutParams fIconLp = new LinearLayout.LayoutParams(dp(20), dp(20));
+        fIconLp.setMarginEnd(dp(10));
+        folderBtn.addView(folder, fIconLp);
+        folderBtn.addView(HakecordTheme.makeText(this, "Pick Custom Wallpaper", 14f, Color.WHITE, true));
+        folderBtn.setClickable(true);
+        folderBtn.setOnClickListener(v -> pickWallpaper());
+        LinearLayout.LayoutParams btnLp = HakecordTheme.matchWrap();
+        btnLp.topMargin = dp(8);
+        content.addView(folderBtn, btnLp);
+
+        return wrapInScrollPage(
+                buildTopBar("Themes", false, HakecordTheme.HakeGlyph.BRUSH,
+                        v -> showPage(PAGE_APPEARANCE, true)),
+                content
+        );
+    }
+
+    private View makeThemeCard(String presetId, String title, String author, String thumbName,
+                               int gradA, int gradB, boolean selected, Runnable refresh) {
+        int accent = HakecordTheme.getAccentColor();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(10), dp(14), dp(10));
+        row.setBackground(HakecordTheme.cardDrawable(
+                this,
+                selected ? HakecordTheme.withAlpha(accent, 0x28) : HakecordTheme.getCardColor(),
+                selected ? accent : HakecordTheme.getCardBorderColor(),
+                HakecordTheme.getCardRadiusDp()
+        ));
+
+        FrameLayout thumbBox = new FrameLayout(this);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(dp(96), dp(58));
+        tLp.setMarginEnd(dp(14));
+        thumbBox.setLayoutParams(tLp);
+        thumbBox.setBackground(HakecordTheme.gradientCardDrawable(this, gradA, gradB, 0, 11f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            thumbBox.setClipToOutline(true);
+        }
+        int thumbRes = thumbName != null ? HakecordTheme.resolveDrawable(this, thumbName) : 0;
+        if (thumbRes != 0) {
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(thumbRes);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            thumbBox.addView(iv, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        row.addView(thumbBox);
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        textCol.addView(HakecordTheme.makeText(this, title, 15f, Color.WHITE, true));
+        TextView by = HakecordTheme.makeText(this, author, 12f, HakecordTheme.TEXT_SECONDARY, false);
+        by.setPadding(0, dp(2), 0, 0);
+        textCol.addView(by);
+        row.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        View.OnClickListener apply = v -> {
+            Prefs.setString(HakecordTheme.KEY_THEME_PRESET, presetId);
+            // Clear CSS overrides so the chosen theme preset takes full effect
+            Prefs.setInt(HakecordTheme.KEY_CUSTOM_CSS_BG, 0);
+            Prefs.setInt(HakecordTheme.KEY_CUSTOM_CSS_SURFACE, 0);
+            Prefs.setInt(HakecordTheme.KEY_CUSTOM_CSS_ACCENT, 0);
+            Prefs.setInt(HakecordTheme.KEY_ACCENT_COLOR, 0);
+            if (HakecordTheme.PRESET_STOCK.equals(presetId)) {
+                Prefs.setInt(PreferenceKeys.BACKGROUND_MODE, Background.MODE_OFF);
+            } else if (HakecordTheme.PRESET_HACKY_BLUE.equals(presetId)) {
+                Prefs.setInt(PreferenceKeys.BACKGROUND_MODE, Background.MODE_FILE);
+                Prefs.setString(PreferenceKeys.BACKGROUND_PATH, HakeRNHooks.BUILTIN_HAKE_BG);
+            } else {
+                Prefs.setInt(PreferenceKeys.BACKGROUND_MODE, Background.MODE_COLOR);
+                Prefs.setInt(PreferenceKeys.BACKGROUND_COLOR, HakecordTheme.getCanvasColor());
+            }
+            markRestartNeeded();
+            ToastUtil.customToast(this, "Applied " + title);
+            showPage(PAGE_THEMES, false);
+        };
+
+        if (selected) {
+            FrameLayout checkCircle = new FrameLayout(this);
+            checkCircle.setBackground(HakecordTheme.cardDrawable(this, accent, 0, 999f));
+            checkCircle.addView(new HakecordTheme.HakeGlyph(this, HakecordTheme.HakeGlyph.CHECK, Color.WHITE),
+                    new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
+            row.addView(checkCircle, new LinearLayout.LayoutParams(dp(32), dp(32)));
+        } else {
+            TextView applyBtn = HakecordTheme.makePill(this, "Apply", accent, 0, Color.WHITE, 12.5f);
+            applyBtn.setOnClickListener(apply);
+            row.addView(applyBtn);
+        }
+        row.setClickable(true);
+        row.setOnClickListener(apply);
+
+        LinearLayout.LayoutParams lp = HakecordTheme.matchWrap();
+        lp.bottomMargin = dp(10);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Page 5: Custom CSS (mapped natively into HakeRNHooks)
+    // ---------------------------------------------------------------------------------------
+
+    private View buildCssPage() {
+        LinearLayout content = new LinearLayout(this);
+
+        // Warning callout card
+        LinearLayout warn = new LinearLayout(this);
+        warn.setOrientation(LinearLayout.HORIZONTAL);
+        warn.setGravity(Gravity.CENTER_VERTICAL);
+        warn.setPadding(dp(14), dp(12), dp(14), dp(12));
+        warn.setBackground(HakecordTheme.cardDrawable(
+                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), 14f));
+        View infoBadge = HakecordTheme.iconBadge(
+                this, HakecordTheme.HakeGlyph.INFO, 0x336eb6ff, HakecordTheme.SKY_HIGHLIGHT, 28);
+        ((LinearLayout.LayoutParams) infoBadge.getLayoutParams()).setMarginEnd(dp(12));
+        warn.addView(infoBadge);
+        warn.addView(HakecordTheme.makeText(this,
+                "Be careful! Tokens (--accent, --background, --surface, border-radius) apply natively to Discord 359.",
+                12.5f, HakecordTheme.TEXT_SECONDARY, false),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams wLp = HakecordTheme.matchWrap();
+        wLp.bottomMargin = dp(12);
+        content.addView(warn, wLp);
+
+        // Editor box with line numbers
+        LinearLayout editorCard = new LinearLayout(this);
+        editorCard.setOrientation(LinearLayout.HORIZONTAL);
+        editorCard.setPadding(dp(10), dp(12), dp(12), dp(12));
+        editorCard.setBackground(HakecordTheme.cardDrawable(
+                this, 0xff10182b, HakecordTheme.getCardBorderColor(), 16f));
+
+        final TextView lineNums = HakecordTheme.makeText(this, "1\n2\n3\n4\n5\n6\n7\n8",
+                13.5f, HakecordTheme.TEXT_MUTED, false);
+        lineNums.setTypeface(Typeface.MONOSPACE);
+        lineNums.setGravity(Gravity.END);
+        lineNums.setLineSpacing(0f, 1.35f);
+        lineNums.setPadding(dp(4), dp(2), dp(10), dp(2));
+        editorCard.addView(lineNums, HakecordTheme.wrapWrap());
+
+        final EditText editor = new EditText(this);
+        editor.setBackground(null);
+        editor.setTextColor(0xffe6edf7);
+        editor.setTypeface(Typeface.MONOSPACE);
+        editor.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        editor.setLineSpacing(0f, 1.35f);
+        editor.setGravity(Gravity.TOP | Gravity.START);
+        editor.setMinLines(10);
+        editor.setPadding(0, dp(2), 0, dp(2));
+        String savedCss = Prefs.getString(HakecordTheme.KEY_CUSTOM_CSS, HakecordTheme.DEFAULT_CUSTOM_CSS);
+        editor.setText(highlightCss(savedCss));
+
+        editor.addTextChangedListener(new TextWatcher() {
+            private boolean updating;
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (updating || s == null) return;
+                updating = true;
+                int lines = Math.max(1, s.toString().split("\n", -1).length);
+                StringBuilder nb = new StringBuilder();
+                for (int i = 1; i <= lines; i++) {
+                    if (i > 1) nb.append('\n');
+                    nb.append(i);
+                }
+                lineNums.setText(nb.toString());
+                updating = false;
+            }
+        });
+        editorCard.addView(editor, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams eLp = HakecordTheme.matchWrap();
+        eLp.bottomMargin = dp(14);
+        content.addView(editorCard, eLp);
+
+        // Split action buttons: Preview | Apply
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+
+        LinearLayout previewBtn = new LinearLayout(this);
+        previewBtn.setOrientation(LinearLayout.HORIZONTAL);
+        previewBtn.setGravity(Gravity.CENTER);
+        previewBtn.setPadding(dp(16), dp(13), dp(16), dp(13));
+        previewBtn.setBackground(HakecordTheme.rippleCard(
+                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), 14f));
+        HakecordTheme.HakeGlyph eye = new HakecordTheme.HakeGlyph(this, HakecordTheme.HakeGlyph.EYE, Color.WHITE);
+        LinearLayout.LayoutParams eIconLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+        eIconLp.setMarginEnd(dp(8));
+        previewBtn.addView(eye, eIconLp);
+        previewBtn.addView(HakecordTheme.makeText(this, "Preview", 14.5f, Color.WHITE, true));
+        previewBtn.setClickable(true);
+        previewBtn.setOnClickListener(v -> {
+            String raw = editor.getText().toString();
+            editor.setText(highlightCss(raw));
+            int a = HakecordTheme.parseCssColor(raw, "--accent");
+            int b = HakecordTheme.parseCssColor(raw, "--background");
+            if (b != 0) root.setBackgroundColor(b | 0xff000000);
+            ToastUtil.customToast(this, a != 0 || b != 0
+                    ? "Preview updated" : "No valid tokens found");
+        });
+        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        pLp.setMarginEnd(dp(8));
+        actions.addView(previewBtn, pLp);
+
+        LinearLayout applyBtn = new LinearLayout(this);
+        applyBtn.setOrientation(LinearLayout.HORIZONTAL);
+        applyBtn.setGravity(Gravity.CENTER);
+        applyBtn.setPadding(dp(16), dp(13), dp(16), dp(13));
+        applyBtn.setBackground(HakecordTheme.rippleGradientCard(
+                this, HakecordTheme.getAccentColor(), HakecordTheme.darken(HakecordTheme.getAccentColor(), 0.8f), 0, 14f));
+        HakecordTheme.HakeGlyph chk = new HakecordTheme.HakeGlyph(this, HakecordTheme.HakeGlyph.CHECK, Color.WHITE);
+        LinearLayout.LayoutParams cIconLp = new LinearLayout.LayoutParams(dp(18), dp(18));
+        cIconLp.setMarginEnd(dp(8));
+        applyBtn.addView(chk, cIconLp);
+        applyBtn.addView(HakecordTheme.makeText(this, "Apply", 14.5f, Color.WHITE, true));
+        applyBtn.setClickable(true);
+        applyBtn.setOnClickListener(v -> {
+            String raw = editor.getText().toString();
+            boolean ok = HakecordTheme.applyCustomCss(raw, true);
+            markRestartNeeded();
+            ToastUtil.customToast(this, ok ? "Custom CSS applied!" : "Saved (no matching tokens)");
+            showPage(PAGE_CSS, false);
+        });
+        actions.addView(applyBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        content.addView(actions, HakecordTheme.matchWrap());
+
+        return wrapInScrollPage(buildTopBar("Custom CSS", false, HakecordTheme.HakeGlyph.CODE, null), content);
+    }
+
+    private static CharSequence highlightCss(String raw) {
+        SpannableString ss = new SpannableString(raw);
+        Matcher keys = Pattern.compile("(--[a-z-]+|border-radius|color|background)").matcher(raw);
+        while (keys.find()) {
+            ss.setSpan(new ForegroundColorSpan(0xff7ec8ff), keys.start(), keys.end(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        Matcher hex = Pattern.compile("#[0-9a-fA-F]{6,8}").matcher(raw);
+        while (hex.find()) {
+            ss.setSpan(new ForegroundColorSpan(0xfff5c84c), hex.start(), hex.end(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        Matcher nums = Pattern.compile("\\b\\d+px\\b").matcher(raw);
+        while (nums.find()) {
+            ss.setSpan(new ForegroundColorSpan(0xff97f2c3), nums.start(), nums.end(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return ss;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Page 6: Appearance (Accent Swatches, App Icon, Transparency/Blur, Rounded Corners)
+    // ---------------------------------------------------------------------------------------
+
+    private View buildAppearancePage() {
+        LinearLayout content = new LinearLayout(this);
+
+        // Accent Color swatches card
+        content.addView(makeSectionLabel("Accent Color"));
+        LinearLayout swatchCard = new LinearLayout(this);
+        swatchCard.setOrientation(LinearLayout.VERTICAL);
+        swatchCard.setPadding(dp(12), dp(14), dp(12), dp(14));
+        swatchCard.setBackground(HakecordTheme.cardDrawable(
+                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(),
+                HakecordTheme.getCardRadiusDp()));
+
+        HorizontalScrollView hsv = new HorizontalScrollView(this);
+        hsv.setHorizontalScrollBarEnabled(false);
+        LinearLayout swatches = new LinearLayout(this);
+        swatches.setOrientation(LinearLayout.HORIZONTAL);
+        int curAccent = HakecordTheme.getAccentColor();
+        for (int color : HakecordTheme.ACCENT_SWATCHES) {
+            boolean sel = (color & 0x00ffffff) == (curAccent & 0x00ffffff);
+            FrameLayout ring = new FrameLayout(this);
+            if (sel) {
+                ring.setBackground(HakecordTheme.cardDrawable(this, Color.TRANSPARENT, Color.WHITE, 999f));
+                ring.setPadding(dp(3), dp(3), dp(3), dp(3));
+            } else {
+                ring.setPadding(dp(3), dp(3), dp(3), dp(3));
+            }
+            View dot = new View(this);
+            dot.setBackground(HakecordTheme.cardDrawable(this, color, 0, 999f));
+            ring.addView(dot, new FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER));
+            ring.setClickable(true);
+            ring.setOnClickListener(v -> {
+                Prefs.setInt(HakecordTheme.KEY_ACCENT_COLOR, color);
+                Prefs.setInt(HakecordTheme.KEY_CUSTOM_CSS_ACCENT, 0);
+                markRestartNeeded();
+                showPage(PAGE_APPEARANCE, false);
+            });
+            LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dp(40), dp(40));
+            dLp.setMarginEnd(dp(10));
+            swatches.addView(ring, dLp);
+        }
+        hsv.addView(swatches);
+        swatchCard.addView(hsv, HakecordTheme.matchWrap());
+        LinearLayout.LayoutParams scLp = HakecordTheme.matchWrap();
+        scLp.bottomMargin = dp(10);
+        content.addView(swatchCard, scLp);
+
+        // App Icon selector (uses real manifest activity-aliases!)
+        content.addView(makeSectionLabel("App Icon"));
+        LinearLayout iconRow = new LinearLayout(this);
+        iconRow.setOrientation(LinearLayout.HORIZONTAL);
+        iconRow.setGravity(Gravity.CENTER_VERTICAL);
+        String activeAlias = getActiveLauncherAlias();
+        for (int i = 0; i < APP_ICON_ALIASES.length; i++) {
+            final String alias = APP_ICON_ALIASES[i];
+            final String label = APP_ICON_LABELS[i];
+            boolean sel = alias.equals(activeAlias);
+
+            LinearLayout tile = new LinearLayout(this);
+            tile.setOrientation(LinearLayout.VERTICAL);
+            tile.setGravity(Gravity.CENTER);
+            tile.setPadding(dp(8), dp(10), dp(8), dp(8));
+            tile.setBackground(HakecordTheme.rippleCard(
+                    this,
+                    sel ? HakecordTheme.withAlpha(HakecordTheme.getAccentColor(), 0x35) : HakecordTheme.getCardColor(),
+                    sel ? HakecordTheme.getAccentColor() : HakecordTheme.getCardBorderColor(),
+                    14f
+            ));
+            int[] glyphs = {
+                    HakecordTheme.HakeGlyph.CROWN,
+                    HakecordTheme.HakeGlyph.SPARKLE,
+                    HakecordTheme.HakeGlyph.BRUSH,
+                    HakecordTheme.HakeGlyph.PUZZLE,
+                    HakecordTheme.HakeGlyph.EMOTE
+            };
+            tile.addView(new HakecordTheme.HakeGlyph(this, glyphs[i],
+                    sel ? Color.WHITE : HakecordTheme.TEXT_SECONDARY),
+                    new LinearLayout.LayoutParams(dp(26), dp(26)));
+            TextView lbl = HakecordTheme.makeText(this, label, 10.5f,
+                    sel ? Color.WHITE : HakecordTheme.TEXT_SECONDARY, sel);
+            lbl.setPadding(0, dp(4), 0, 0);
+            tile.addView(lbl);
+            tile.setClickable(true);
+            tile.setOnClickListener(v -> {
+                switchLauncherAlias(alias);
+                ToastUtil.customToast(this, "App icon set to " + label);
+                showPage(PAGE_APPEARANCE, false);
+            });
+            LinearLayout.LayoutParams tlLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            if (i < APP_ICON_ALIASES.length - 1) tlLp.setMarginEnd(dp(6));
+            iconRow.addView(tile, tlLp);
+        }
+        LinearLayout.LayoutParams irLp = HakecordTheme.matchWrap();
+        irLp.bottomMargin = dp(12);
+        content.addView(iconRow, irLp);
+
+        // Opacity / transparency slider
+        content.addView(makeSectionLabel("Background Opacity"));
+        LinearLayout sliderCard = new LinearLayout(this);
+        sliderCard.setOrientation(LinearLayout.VERTICAL);
+        sliderCard.setPadding(dp(16), dp(14), dp(16), dp(14));
+        sliderCard.setBackground(HakecordTheme.cardDrawable(
+                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(),
+                HakecordTheme.getCardRadiusDp()));
+
+        int curOpacity = Prefs.getInt(HakecordTheme.KEY_BG_OPACITY, 80);
+        final TextView pctTv = HakecordTheme.makeText(this, curOpacity + "%", 14f, Color.WHITE, true);
+        LinearLayout sTop = new LinearLayout(this);
+        sTop.setOrientation(LinearLayout.HORIZONTAL);
+        sTop.addView(HakecordTheme.makeText(this, "Scrim / Surface Transparency", 13.5f,
+                HakecordTheme.TEXT_SECONDARY, false),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        sTop.addView(pctTv);
+        sliderCard.addView(sTop, HakecordTheme.matchWrap());
+
+        SeekBar sb = new SeekBar(this);
+        sb.setMax(100);
+        sb.setProgress(curOpacity);
+        if (Build.VERSION.SDK_INT >= 21) {
+            sb.setProgressTintList(android.content.res.ColorStateList.valueOf(HakecordTheme.getAccentColor()));
+            sb.setThumbTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        }
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                pctTv.setText(progress + "%");
+                if (fromUser) {
+                    Prefs.setInt(HakecordTheme.KEY_BG_OPACITY, progress);
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                markRestartNeeded();
+            }
+        });
+        LinearLayout.LayoutParams sbLp = HakecordTheme.matchWrap();
+        sbLp.topMargin = dp(8);
+        sliderCard.addView(sb, sbLp);
+        LinearLayout.LayoutParams slLp = HakecordTheme.matchWrap();
+        slLp.bottomMargin = dp(12);
+        content.addView(sliderCard, slLp);
+
+        // Rounded corners toggle (synced with square.pics!)
+        content.addView(makeToggleCard(
+                HakecordTheme.HakeGlyph.BRUSH, HakecordTheme.getAccentColor(),
+                "Rounded Corners",
+                "Keep rounded avatars, images, and cards throughout Hakecord.",
+                Prefs.getBoolean(HakecordTheme.KEY_ROUNDED_CORNERS, true),
+                on -> {
+                    Prefs.setBoolean(HakecordTheme.KEY_ROUNDED_CORNERS, on);
+                    Prefs.setBoolean(PreferenceKeys.SQUARE_PICTURES, !on);
+                    markRestartNeeded();
+                    showPage(PAGE_APPEARANCE, false);
+                },
+                null
+        ));
+
+        return wrapInScrollPage(buildTopBar("Appearance", false, 0, null), content);
+    }
+
+    private String getActiveLauncherAlias() {
+        PackageManager pm = getPackageManager();
+        String pkg = getPackageName();
+        for (String alias : APP_ICON_ALIASES) {
+            int state = pm.getComponentEnabledSetting(new ComponentName(pkg, alias));
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                return alias;
+            }
+        }
+        return APP_ICON_ALIASES[0];
+    }
+
+    private void switchLauncherAlias(String targetAlias) {
+        try {
+            PackageManager pm = getPackageManager();
+            String pkg = getPackageName();
+            for (String alias : APP_ICON_ALIASES) {
+                int state = alias.equals(targetAlias)
+                        ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+                pm.setComponentEnabledSetting(new ComponentName(pkg, alias),
+                        state, PackageManager.DONT_KILL_APP);
+            }
+        } catch (Throwable t) {
+            LogUtils.log(TAG, "switchLauncherAlias failed", t);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Page 7: Emotes
+    // ---------------------------------------------------------------------------------------
+
+    private View buildEmotesPage() {
+        LinearLayout content = new LinearLayout(this);
+
+        content.addView(makeToggleCard(
+                HakecordTheme.HakeGlyph.EMOTE, 0xffd9a72e,
+                "Nitro Sticker Spoof",
+                "Send locked stickers as CDN image URLs when clicked.",
+                Prefs.getBoolean(PreferenceKeys.STICKER_SPOOF, true),
+                on -> {
+                    Prefs.setBoolean(PreferenceKeys.STICKER_SPOOF, on);
+                    markRestartNeeded();
+                },
+                null
+        ));
+
+        content.addView(makeSectionLabel("Emote Mode"));
+        String curMode = Prefs.getString(PreferenceKeys.EMOTE_MODE, "Off");
+        String[][] modes = {
+                {"Nitro Spoof", "Converts locked static & animated emotes to 48px CDN URLs."},
+                {"Nitro Spoof (Bigger Emotes)", "Converts locked emotes to 64px CDN URLs."},
+                {"Nitro Spoof (Full Size)", "Full resolution PNG/GIF URLs without size cap."},
+                {"Old Nitro Spoof", "Legacy zero-width format (visible only to Hakecord/CTC)."},
+                {"Hide Locked Emotes", "Hides emojis you don't have Nitro for."},
+                {"Off", "Default Discord behavior (use if you own real Nitro)."}
+        };
+        for (String[] m : modes) {
+            boolean sel = m[0].equalsIgnoreCase(curMode);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(14), dp(12), dp(14), dp(12));
+            row.setBackground(HakecordTheme.rippleCard(
+                    this,
+                    sel ? HakecordTheme.withAlpha(HakecordTheme.getAccentColor(), 0x28) : HakecordTheme.getCardColor(),
+                    sel ? HakecordTheme.getAccentColor() : HakecordTheme.getCardBorderColor(),
+                    14f
+            ));
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.addView(HakecordTheme.makeText(this, m[0], 14.5f, Color.WHITE, true));
+            TextView d = HakecordTheme.makeText(this, m[1], 12f, HakecordTheme.TEXT_SECONDARY, false);
+            d.setPadding(0, dp(2), 0, 0);
+            col.addView(d);
+            row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (sel) {
+                row.addView(new HakecordTheme.HakeGlyph(this, HakecordTheme.HakeGlyph.CHECK,
+                        HakecordTheme.getAccentColor()), new LinearLayout.LayoutParams(dp(20), dp(20)));
+            }
+            row.setClickable(true);
+            row.setOnClickListener(v -> {
+                Prefs.setString(PreferenceKeys.EMOTE_MODE, m[0]);
+                markRestartNeeded();
+                ToastUtil.customToast(this, "Emote mode: " + m[0]);
+                showPage(PAGE_EMOTES, false);
+            });
+            LinearLayout.LayoutParams rLp = HakecordTheme.matchWrap();
+            rLp.bottomMargin = dp(8);
+            content.addView(row, rLp);
+        }
+
+        return wrapInScrollPage(buildTopBar("Emotes", false, 0, null), content);
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Page 8: About
+    // ---------------------------------------------------------------------------------------
+
+    private View buildAboutPage() {
+        LinearLayout content = new LinearLayout(this);
+        content.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        int iconSize = dp(88);
+        FrameLayout iconBox = new FrameLayout(this);
+        LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(iconSize, iconSize);
+        iLp.topMargin = dp(10);
+        iLp.bottomMargin = dp(12);
+        iconBox.setLayoutParams(iLp);
+        iconBox.setBackground(HakecordTheme.gradientCardDrawable(this, 0xff3b7bf6, 0xff67b7ff, 0, 22f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            iconBox.setClipToOutline(true);
+            iconBox.setElevation(dp(4));
+        }
+        int aboutRes = HakecordTheme.resolveDrawable(this, "hake_about_icon");
+        if (aboutRes == 0) aboutRes = HakecordTheme.resolveDrawable(this, "bluecord_logo_big");
+        if (aboutRes != 0) {
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(aboutRes);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iconBox.addView(iv, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        content.addView(iconBox);
+
+        TextView appName = HakecordTheme.makeText(this, "Hakecord", 22f, Color.WHITE, true);
+        content.addView(appName);
+        TextView ver = HakecordTheme.makeText(this, "v1.0.0 \u00b7 Discord 359.24", 13f,
+                HakecordTheme.SKY_HIGHLIGHT, true);
+        ver.setPadding(0, dp(2), 0, dp(4));
+        content.addView(ver);
+        TextView desc = HakecordTheme.makeText(this,
+                "A powerful and customizable Discord modification.", 13f,
+                HakecordTheme.TEXT_SECONDARY, false);
+        desc.setGravity(Gravity.CENTER);
+        desc.setPadding(dp(16), 0, dp(16), dp(18));
+        content.addView(desc);
+
+        content.addView(makeExternalRow(HakecordTheme.HakeGlyph.CODE, "GitHub",
+                v -> openUrl(GITHUB_URL)));
+        content.addView(makeExternalRow(HakecordTheme.HakeGlyph.CHAT, "Releases & Test Builds",
+                v -> openUrl(RELEASES_URL)));
+        content.addView(makeExternalRow(HakecordTheme.HakeGlyph.SPARKLE, "Report Bug / Feature Request",
+                v -> openUrl(ISSUES_URL)));
+        content.addView(makeExternalRow(HakecordTheme.HakeGlyph.INFO, "Patch Notes",
+                v -> Dialogs.basicAlert(this, "Hakecord 1.0.0 (Discord 359.24)",
+                        "• Integrated Hakecord Settings card directly inside Discord User Settings.\n"
+                                + "• Full redesigned Hub, Core, Plugins, Themes, Custom CSS, Appearance, Emotes & About screens.\n"
+                                + "• Deleted message red text & rainbow spans on MessageContentView & PreparedLayoutTextView.\n"
+                                + "• Nitro perk bitmask spoof + CDN animated emoji/sticker fallback.\n"
+                                + "• Anti Reaction Delete, custom fonts, background presets & button hiding.")));
+
+        return wrapInScrollPage(buildTopBar("About", false, 0, null), content);
+    }
+
+    private View makeExternalRow(int glyph, String label, View.OnClickListener onClick) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(14), dp(16), dp(14));
+        row.setBackground(HakecordTheme.rippleCard(
+                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), 14f));
+        HakecordTheme.HakeGlyph left = new HakecordTheme.HakeGlyph(this, glyph, Color.WHITE);
+        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(dp(20), dp(20));
+        lLp.setMarginEnd(dp(14));
+        row.addView(left, lLp);
+        row.addView(HakecordTheme.makeText(this, label, 15f, Color.WHITE, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(new HakecordTheme.HakeGlyph(this, HakecordTheme.HakeGlyph.EXTERNAL,
+                HakecordTheme.TEXT_SECONDARY), new LinearLayout.LayoutParams(dp(18), dp(18)));
+        row.setClickable(true);
+        row.setOnClickListener(onClick);
+        LinearLayout.LayoutParams lp = HakecordTheme.matchWrap();
+        lp.bottomMargin = dp(10);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Helpers & Dialogs
+    // ---------------------------------------------------------------------------------------
+
+    private interface StringCallback {
+        void onPick(String value);
+    }
+
+    private void showChoiceDialog(String title, String[] options, String current, StringCallback cb) {
+        int checked = 0;
+        for (int i = 0; i < options.length; i++) {
+            if (options[i].equalsIgnoreCase(current)) checked = i;
+        }
+        Dialogs.newBuilder(this)
+                .setTitle(title)
+                .setSingleChoiceItems(options, checked, (d, which) -> {
+                    d.dismiss();
+                    cb.onPick(options[which]);
+                })
+                .setNegativeButton("Cancel")
+                .showSafely();
+    }
+
+    private void showRainbowDialog() {
+        String[] items = {
+                "Toggle Rainbow Messages (" + (Prefs.getBoolean(PreferenceKeys.COLOR_ANIMATE_MESSAGE, false) ? "ON" : "OFF") + ")",
+                "Toggle Rainbow Typing Box (" + (Prefs.getBoolean(PreferenceKeys.COLOR_ANIMATE_TYPING, false) ? "ON" : "OFF") + ")",
+                "Speed: Slowest", "Speed: Normal", "Speed: Fast", "Speed: Fastest"
+        };
+        Dialogs.newBuilder(this)
+                .setTitle("Rainbow Settings")
+                .setItems(items, (d, which) -> {
+                    if (which == 0) Prefs.setBoolean(PreferenceKeys.COLOR_ANIMATE_MESSAGE,
+                            !Prefs.getBoolean(PreferenceKeys.COLOR_ANIMATE_MESSAGE, false));
+                    else if (which == 1) Prefs.setBoolean(PreferenceKeys.COLOR_ANIMATE_TYPING,
+                            !Prefs.getBoolean(PreferenceKeys.COLOR_ANIMATE_TYPING, false));
+                    else if (which == 2) Prefs.setInt(PreferenceKeys.RAINBOW_CYCLE_SPEED, 0);
+                    else if (which == 3) Prefs.setInt(PreferenceKeys.RAINBOW_CYCLE_SPEED, 2);
+                    else if (which == 4) Prefs.setInt(PreferenceKeys.RAINBOW_CYCLE_SPEED, 3);
+                    else if (which == 5) Prefs.setInt(PreferenceKeys.RAINBOW_CYCLE_SPEED, 4);
+                    markRestartNeeded();
+                    showPage(PAGE_PLUGINS, false);
+                })
+                .setPositiveButton("Done")
+                .showSafely();
+    }
+
+    private void showTextColorsDialog() {
+        String[] items = {
+                "Mode: Default",
+                "Mode: Custom Colors",
+                "Mode: Match Role Color",
+                "Pick Incoming Text Color",
+                "Pick Outgoing Text Color",
+                "Pick Deleted Message Color",
+                "Toggle Custom Name Colors (" + (Prefs.getBoolean(PreferenceKeys.COLOR_AUTHORS_ENABLE, false) ? "ON" : "OFF") + ")"
+        };
+        Dialogs.newBuilder(this)
+                .setTitle("Text & Role Colors")
+                .setItems(items, (d, which) -> {
+                    if (which == 0) { Prefs.setString(PreferenceKeys.COLOR_MODE, "Default"); markRestartNeeded(); }
+                    else if (which == 1) { Prefs.setString(PreferenceKeys.COLOR_MODE, "Custom Colors"); markRestartNeeded(); }
+                    else if (which == 2) { Prefs.setString(PreferenceKeys.COLOR_MODE, "Match Role Color"); markRestartNeeded(); }
+                    else if (which == 3) openColorPicker("Incoming Text Color", PreferenceKeys.COLOR_TEXT_INCOMING, Color.WHITE);
+                    else if (which == 4) openColorPicker("Outgoing Text Color", PreferenceKeys.COLOR_TEXT_OUTGOING, Color.WHITE);
+                    else if (which == 5) openColorPicker("Deleted Message Color", PreferenceKeys.COLOR_DELETED_MESSAGE, 0xffe00404);
+                    else if (which == 6) {
+                        Prefs.setBoolean(PreferenceKeys.COLOR_AUTHORS_ENABLE,
+                                !Prefs.getBoolean(PreferenceKeys.COLOR_AUTHORS_ENABLE, false));
+                        markRestartNeeded();
+                    }
+                    showPage(PAGE_PLUGINS, false);
+                })
+                .setPositiveButton("Done")
+                .showSafely();
+    }
+
+    private void showIconTweaksDialog() {
+        String[] items = {
+                "High Quality Icons (?size=512): " + (Prefs.getBoolean(PreferenceKeys.RESIZE_ICONS, false) ? "ON" : "OFF"),
+                "Remove Animated Icons: " + (Prefs.getBoolean(PreferenceKeys.REMOVE_ANIMATED_ICONS, false) ? "ON" : "OFF"),
+                "Square Pictures: " + (Prefs.getBoolean(PreferenceKeys.SQUARE_PICTURES, false) ? "ON" : "OFF")
+        };
+        Dialogs.newBuilder(this)
+                .setTitle("Icon Settings")
+                .setItems(items, (d, which) -> {
+                    if (which == 0) Prefs.setBoolean(PreferenceKeys.RESIZE_ICONS,
+                            !Prefs.getBoolean(PreferenceKeys.RESIZE_ICONS, false));
+                    else if (which == 1) Prefs.setBoolean(PreferenceKeys.REMOVE_ANIMATED_ICONS,
+                            !Prefs.getBoolean(PreferenceKeys.REMOVE_ANIMATED_ICONS, false));
+                    else if (which == 2) {
+                        boolean sq = !Prefs.getBoolean(PreferenceKeys.SQUARE_PICTURES, false);
+                        Prefs.setBoolean(PreferenceKeys.SQUARE_PICTURES, sq);
+                        Prefs.setBoolean(HakecordTheme.KEY_ROUNDED_CORNERS, !sq);
+                    }
+                    markRestartNeeded();
+                    showPage(PAGE_PLUGINS, false);
+                })
+                .setPositiveButton("Done")
+                .showSafely();
+    }
+
+    private void openColorPicker(String title, String key, int defColor) {
+        ColorPickerDialogBuilder.with(this)
+                .setTitle(title)
+                .initialColor(Prefs.getInt(key, defColor))
+                .wheelType(ColorPickerView.WHEEL_TYPE.CIRCLE)
+                .density(12)
+                .showColorEdit(true)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("OK", (di, selectedColor, arr) -> {
+                    Prefs.setInt(key, selectedColor);
+                    markRestartNeeded();
+                    ToastUtil.customToast(this, "Color updated");
+                })
+                .build()
+                .show();
+    }
+
+    private void pickWallpaper() {
+        if (!StoragePermissionUtils.hasStoragePermission(this)) return;
+        startActivityForResult(
+                Intent.createChooser(
+                        new Intent().setType("image/*").setAction(Intent.ACTION_PICK),
+                        "Select wallpaper..."),
+                REQ_PICK_WALLPAPER
+        );
+    }
+
+    private void pickCustomFont() {
+        String[] opts = {"Default (Reset)", "Open Legacy Font Picker"};
+        Dialogs.newBuilder(this)
+                .setTitle("Custom Font")
+                .setItems(opts, (d, which) -> {
+                    if (which == 0) {
+                        Prefs.setString(PreferenceKeys.CUSTOM_FONT, CustomFont.DEFAULT_VALUE);
+                        markRestartNeeded();
+                        ToastUtil.customToast(this, "Font reset to default");
+                        showPage(PAGE_PLUGINS, false);
+                    } else {
+                        Intent i = new Intent(this, BlueSettingsActivity.class);
+                        i.putExtra("legacy", true);
+                        i.putExtra(BlueSettingsActivity.EXTRA_PREF_KEY, com.bluecord.R.xml.prefs_theme);
+                        startActivity(i);
+                    }
+                })
+                .setNegativeButton("Cancel")
+                .showSafely();
+    }
+
+    private void openUrl(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Throwable t) {
+            ToastUtil.customToast(this, "Could not open link");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null) return;
+        if (requestCode == REQ_CROP_WALLPAPER) {
+            Uri out = UCropUtils.getOutput(data);
+            if (out != null) {
+                try {
+                    String dest = UCropUtils.getCroppedImagePath(false).getAbsolutePath();
+                    FileUtils.copyFile(out.getPath(), dest);
+                    Prefs.setInt(PreferenceKeys.BACKGROUND_MODE, Background.MODE_FILE);
+                    Prefs.setString(PreferenceKeys.BACKGROUND_PATH, dest);
+                    markRestartNeeded();
+                    ToastUtil.customToast(this, "Wallpaper updated!");
+                    showPage(PAGE_THEMES, false);
+                } catch (Throwable t) {
+                    LogUtils.logException(t);
+                    ToastUtil.customToast(this, "Wallpaper error");
+                }
+            }
+            return;
+        }
+        File file = IntentUtils.getPathFromResult(this, data);
+        if (file != null && requestCode == REQ_PICK_WALLPAPER) {
+            UCropUtils.cropCustomBackground(this, Uri.fromFile(file));
+        } else if (file != null && requestCode == REQ_PICK_FONT) {
+            CustomFont.setCustomFont(file);
+            markRestartNeeded();
+        }
+    }
+
+    private int dp(float v) {
+        return HakecordTheme.dp(this, v);
+    }
+}
