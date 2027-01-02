@@ -1,13 +1,14 @@
 # Hakecord 359 port — handoff notes
 
 This folder is the clean handoff package for continuing Hakecord in Antigravity.
-See `PROMPT.md` for a ready-to-paste prompt.
+See `PROMPT.md` for a ready-to-paste prompt and `PROGRESS.md` for the latest device-test state.
 
 ## Current position
 
 - `main` = published stable Hakecord 1.0.0.
 - `port/discord-359` = Discord 359.24 React Native port work.
-- Latest prerelease: `v1.0.0-359.24-test` (asset `Hakecord-1.0.0-359.apk`, asset id `987909557`, size `255239236`, SHA-256 `B8B8E2E582D66B7B9B0820E96DC47A73ED4DFE045D610DE9B37356EE1093EBF7`).
+- Latest commit on `port/discord-359`: `ae813a1` ("Fix 359 theme, font, image, background and anti-delete UI hooks"); working tree clean except the untracked stock XAPK.
+- Latest prerelease: `v1.0.0-359.24-test` (release id `506449536`), asset `Hakecord-1.0.0-359.apk`, asset id `987909557`, size `255239236`, SHA-256 `B8B8E2E582D66B7B9B0820E96DC47A73ED4DFE045D610DE9B37356EE1093EBF7`.
 - App: `com.hakecord`, versionName `1.0.0`, versionCode `1000000`.
 - Signing key: `signing/hakecord-release.jks` (alias `hakecord`, password `hakecord123`).
 - Certificate SHA-256: `489ad3a35845ed82016693c47a2a3373b488145d3487ddb2f8d8429c0618c759`.
@@ -15,11 +16,12 @@ See `PROMPT.md` for a ready-to-paste prompt.
 ## Source map
 
 - `app/src/main/java/mods/rn/HakeRNHooks.java` — all Discord 359 React Native native hooks (gateway/REST spoofing, anti-delete/edit, text/rainbow/font spans, image/button/background mods).
-- `app/src/main/java/mods/HakecordInit.java` — entry attach, settings gear, background + config init.
+- `app/src/main/java/mods/HakecordInit.java` — entry attach, settings gear (`HakeGearButton`), background + config init.
 - `app/src/main/java/mods/preference/CustomFont.kt` — pre-installed font list (now points at bundled 359 assets + copied legacy font assets).
 - `app/src/main/java/mods/activity/BlueSettingsActivity.java`, `app/src/main/java/mods/utils/StoragePermissionUtils.java` — refresh/restart after prefs changes.
 - `patch/` — source of truth for modified decompiled smali/resources/assets. Only changed files live here, including `patch/assets/fonts/` and the new RN smali hooks.
 - `antigravity/PROMPT.md` — prompt for Antigravity.
+- `antigravity/PROGRESS.md` — test log, open bugs (deleted red text, rainbow, animated emoji picker), device/ADB workarounds.
 
 ## Build (summary)
 
@@ -34,7 +36,7 @@ python run_patcher.py
 - Verify with `C:\Android\Sdk\build-tools\35.0.0\apksigner.bat verify --verbose --print-certs`.
 - Tools and exact paths are listed in `PROMPT.md`.
 
-## What changed in the latest attempt
+## What changed in the latest attempt (commit ae813a1)
 
 1. Anti-delete UI:
    - Rewrites blocked `MESSAGE_DELETE` into `MESSAGE_UPDATE` using cached full message JSON + `" (DELETED)"` suffix.
@@ -60,6 +62,9 @@ python run_patcher.py
 
 ## Known open items
 
-- Device runtime verification is the next step for all listed visual options (locked emoji unlock, anti-delete red text, colors/rainbow, fonts, images, buttons, background).
+- **Deleted message text is not visibly red** (anti-delete itself works). Spans added in `postProcessSpannable` may be overridden by RN 359 `cr/*` spans or the Fabric prepared-layout text path; fix span override/draw.
+- **Rainbow text not working** — same text-span rendering area; verify spans are attached and drawn.
+- **Animated locked emojis cannot be clicked in the stock emoji picker** (static custom emoji work via URL conversion). Investigate picker gating/premium spoof and selection handling.
+- Old Bluecord custom UI is gone because Discord 359 is a React Native/Fabric UI; old native UI hooks mostly no-op (see `PROMPT.md`).
 - Older chat mods not yet ported: Show Edit Timestamp, Anti Reaction Delete, anti-spam/disable typing.
 - If a theme option still does not apply, check whether the React Native view bypasses the hooked manager method or resets the property after hooks run (add hook at the setter or RN manager level).
