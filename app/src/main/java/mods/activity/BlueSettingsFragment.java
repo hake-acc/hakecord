@@ -212,9 +212,27 @@ public class BlueSettingsFragment extends PreferenceFragment {
         final int marginH = Math.round(12 * density);
         final int marginTop = Math.round(12 * density);
         final int marginBottom = Math.round(4 * density);
+        final int minHeightPx = Math.round(76 * density);
         final float radiusPx = 16f * density;
 
-        FrameLayout card = new FrameLayout(ctx);
+        final LinearLayout content = new LinearLayout(ctx);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        content.setGravity(Gravity.CENTER_VERTICAL);
+        int padH = Math.round(14 * density);
+        int padV = Math.round(12 * density);
+        content.setPadding(padH, padV, padH, padV);
+
+        FrameLayout card = new FrameLayout(ctx) {
+            @Override
+            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                int w = MeasureSpec.getSize(widthMeasureSpec);
+                int exactW = MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY);
+                int unspecH = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                content.measure(exactW, unspecH);
+                int h = Math.max(minHeightPx, content.getMeasuredHeight());
+                super.onMeasure(exactW, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+            }
+        };
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -248,16 +266,7 @@ public class BlueSettingsFragment extends PreferenceFragment {
         }
 
         if (headerArtId != 0) {
-            ImageView art = new ImageView(ctx) {
-                @Override
-                protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                    if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.EXACTLY) {
-                        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), 0);
-                    } else {
-                        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-                    }
-                }
-            };
+            ImageView art = new ImageView(ctx);
             art.setImageResource(headerArtId);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             card.addView(art, new FrameLayout.LayoutParams(
@@ -283,13 +292,6 @@ public class BlueSettingsFragment extends PreferenceFragment {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
         ));
-
-        LinearLayout content = new LinearLayout(ctx);
-        content.setOrientation(LinearLayout.HORIZONTAL);
-        content.setGravity(Gravity.CENTER_VERTICAL);
-        int padH = Math.round(14 * density);
-        int padV = Math.round(12 * density);
-        content.setPadding(padH, padV, padH, padV);
 
         ImageView mascot = new ImageView(ctx);
         mascot.setImageResource(R.drawable.bluecord_logo_big);

@@ -132,7 +132,7 @@ public final class HakecordInit {
             return;
         }
 
-        final int size = dp(activity, 44);
+        final int size = dp(activity, 40);
         View old = decor.findViewWithTag(FLOATING_BUTTON_TAG);
         if (old != null) {
             int[] clamped = clampToSafeBounds(decor, old.getX(), old.getY(),
@@ -140,7 +140,7 @@ public final class HakecordInit {
             old.setX(clamped[0]);
             old.setY(clamped[1]);
             old.setVisibility(View.VISIBLE);
-            old.setAlpha(0.96f);
+            old.setAlpha(0.94f);
             old.bringToFront();
             return;
         }
@@ -149,8 +149,8 @@ public final class HakecordInit {
         button.setTag(FLOATING_BUTTON_TAG);
         button.setContentDescription("Hakecord settings");
         button.setVisibility(View.VISIBLE);
-        button.setAlpha(0.96f);
-        button.setElevation(dp(activity, 4));
+        button.setAlpha(0.94f);
+        button.setElevation(dp(activity, 3));
 
         final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START);
 
@@ -357,66 +357,23 @@ public final class HakecordInit {
     }
 
     /**
-     * Circular dark translucent floating button rendering hake_gear_icon (with Canvas vector gear fallback).
+     * Compact Discord-style circular icon button with a crisp drawn gear glyph.
      */
     private static final class HakeGearButton extends View {
-        private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint gearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Bitmap iconBitmap;
-        private final float borderWidth;
 
         HakeGearButton(Context context, int size) {
             super(context);
-            float density = context.getResources().getDisplayMetrics().density;
-            borderWidth = 1.5f * density;
-
-            bgPaint.setStyle(Paint.Style.FILL);
-            bgPaint.setColor(0xd90f1b2e);
-
-            borderPaint.setStyle(Paint.Style.STROKE);
-            borderPaint.setColor(0x806bb8ff);
-            borderPaint.setStrokeWidth(borderWidth);
-
             haloPaint.setStyle(Paint.Style.STROKE);
-            haloPaint.setColor(0x990b1627);
+            haloPaint.setColor(0x991e1f22);
             haloPaint.setStrokeCap(Paint.Cap.ROUND);
-            haloPaint.setStrokeWidth(Math.max(2f, size * 0.11f));
+            haloPaint.setStrokeWidth(Math.max(2f, size * 0.115f));
 
             gearPaint.setStyle(Paint.Style.STROKE);
-            gearPaint.setColor(0xff6bb8ff);
+            gearPaint.setColor(0xffdbdee1);
             gearPaint.setStrokeCap(Paint.Cap.ROUND);
-            gearPaint.setStrokeWidth(Math.max(1.8f, size * 0.07f));
-
-            Bitmap loaded = null;
-            try {
-                int resId = context.getResources().getIdentifier(
-                        "hake_gear_icon", "drawable", context.getPackageName());
-                if (resId != 0) {
-                    Bitmap raw = BitmapFactory.decodeResource(context.getResources(), resId);
-                    if (raw != null) {
-                        int iconSize = Math.max(1, Math.round(size * 0.68f));
-                        loaded = Bitmap.createScaledBitmap(raw, iconSize, iconSize, true);
-                        if (loaded != raw) {
-                            raw.recycle();
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-            }
-            iconBitmap = loaded;
-
-            if (Build.VERSION.SDK_INT >= 21) {
-                setOutlineProvider(new ViewOutlineProvider() {
-                    @Override
-                    public void getOutline(View view, Outline outline) {
-                        outline.setOval(0, 0, view.getWidth(), view.getHeight());
-                    }
-                });
-                setClipToOutline(true);
-            }
+            gearPaint.setStrokeWidth(Math.max(1.5f, size * 0.07f));
         }
 
         @Override
@@ -427,24 +384,14 @@ public final class HakecordInit {
             float cx = w / 2f;
             float cy = h / 2f;
             float radius = Math.min(w, h) / 2f;
-
-            canvas.drawCircle(cx, cy, Math.max(0f, radius - borderWidth * 0.5f), bgPaint);
-            canvas.drawCircle(cx, cy, Math.max(0f, radius - borderWidth * 0.5f), borderPaint);
-
-            if (iconBitmap != null && !iconBitmap.isRecycled()) {
-                float left = (w - iconBitmap.getWidth()) / 2f;
-                float top = (h - iconBitmap.getHeight()) / 2f;
-                canvas.drawBitmap(iconBitmap, left, top, bitmapPaint);
-            } else {
-                drawGear(canvas, cx, cy, radius, haloPaint);
-                drawGear(canvas, cx, cy, radius, gearPaint);
-            }
+            drawGear(canvas, cx, cy, radius, haloPaint);
+            drawGear(canvas, cx, cy, radius, gearPaint);
         }
 
         private static void drawGear(Canvas canvas, float cx, float cy, float radius, Paint paint) {
-            float ring = radius * 0.30f;
-            float toothInner = radius * 0.40f;
-            float toothOuter = radius * 0.56f;
+            float ring = radius * 0.34f;
+            float toothInner = radius * 0.42f;
+            float toothOuter = radius * 0.60f;
             canvas.drawCircle(cx, cy, ring, paint);
             for (int i = 0; i < 8; i++) {
                 canvas.save();
