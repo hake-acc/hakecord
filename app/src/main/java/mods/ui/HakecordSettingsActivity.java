@@ -1789,12 +1789,13 @@ public class HakecordSettingsActivity extends Activity {
             iconBox.setClipToOutline(true);
             iconBox.setElevation(dp(4));
         }
-        int aboutRes = HakecordTheme.resolveDrawable(this, "hake_about_icon");
-        if (aboutRes == 0) aboutRes = HakecordTheme.resolveDrawable(this, "bluecord_logo_big");
+        int aboutRes = getResources().getIdentifier("ic_logo_square", "mipmap", getPackageName());
+        if (aboutRes == 0) aboutRes = HakecordTheme.resolveDrawable(this, "hake_orig_logo");
+        if (aboutRes == 0) aboutRes = HakecordTheme.resolveDrawable(this, "hake_about_icon");
         if (aboutRes != 0) {
             ImageView iv = new ImageView(this);
             iv.setImageResource(aboutRes);
-            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             iconBox.addView(iv, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }

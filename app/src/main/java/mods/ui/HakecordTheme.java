@@ -461,16 +461,22 @@ public final class HakecordTheme {
     }
 
     /**
-     * Vector 3D blue toggle switch inspired by dark-mode recessed cavity + glowing blue
-     * track references: molded outer bezel, sunken inner shadow cavity, vibrant electric
-     * blue ON glow, cast drop shadow, glossy raised 3D capsule knob with 3x2 grip dimples,
-     * and safe animator cleanup on detach.
+     * Custom Hakecord mascot toggle switch using the approved transparent PNG pair
+     * (hake_toggle_on: sunny sky clouds + winking crowned mascot; hake_toggle_off: starry
+     * night clouds + sleepy mascot) with smooth cross-fade and playful bounce scale.
+     * Falls back cleanly to a 3D vector blue switch if drawables cannot be loaded.
      */
     public static final class HakeToggle extends View {
+        private static volatile android.graphics.Bitmap cachedOn;
+        private static volatile android.graphics.Bitmap cachedOff;
+        private static volatile boolean bitmapsAttempted;
+
         private boolean checked;
         private OnToggleListener listener;
+        private final Paint bmpPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF dstRect = new RectF();
         private final RectF trackRect = new RectF();
         private final RectF innerRect = new RectF();
         private final RectF knobRect = new RectF();
@@ -483,8 +489,28 @@ public final class HakecordTheme {
             void onChanged(boolean checked);
         }
 
+        private static void ensureBitmaps(Context ctx) {
+            if (bitmapsAttempted) return;
+            synchronized (HakeToggle.class) {
+                if (bitmapsAttempted) return;
+                bitmapsAttempted = true;
+                try {
+                    int onRes = resolveDrawable(ctx, "hake_toggle_on");
+                    int offRes = resolveDrawable(ctx, "hake_toggle_off");
+                    if (onRes != 0) {
+                        cachedOn = android.graphics.BitmapFactory.decodeResource(ctx.getResources(), onRes);
+                    }
+                    if (offRes != 0) {
+                        cachedOff = android.graphics.BitmapFactory.decodeResource(ctx.getResources(), offRes);
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+
         public HakeToggle(Context ctx, boolean initial) {
             super(ctx);
+            ensureBitmaps(ctx);
             this.checked = initial;
             this.thumbPos = initial ? 1f : 0f;
             strokePaint.setStyle(Paint.Style.STROKE);
@@ -492,6 +518,12 @@ public final class HakecordTheme {
             setFocusable(true);
             setOnClickListener(v -> {
                 setChecked(!checked, true);
+                animate().cancel();
+                setScaleX(0.90f);
+                setScaleY(0.90f);
+                animate().scaleX(1f).scaleY(1f).setDuration(190L)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(2.0f))
+                        .start();
                 if (listener != null) {
                     listener.onChanged(checked);
                 }
@@ -539,11 +571,34 @@ public final class HakecordTheme {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            setMeasuredDimension(dp(getContext(), 58), dp(getContext(), 30));
+            if (cachedOn != null && cachedOff != null) {
+                // Exact 272:160 aspect ratio of custom mascot toggle PNGs
+                setMeasuredDimension(dp(getContext(), 64), dp(getContext(), 38));
+            } else {
+                setMeasuredDimension(dp(getContext(), 58), dp(getContext(), 30));
+            }
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (cachedOn != null && cachedOff != null && !cachedOn.isRecycled() && !cachedOff.isRecycled()) {
+                dstRect.set(0f, 0f, getWidth(), getHeight());
+                int offAlpha = Math.round(255f * (1f - thumbPos));
+                int onAlpha = Math.round(255f * thumbPos);
+                if (offAlpha > 0) {
+                    bmpPaint.setAlpha(offAlpha);
+                    canvas.drawBitmap(cachedOff, null, dstRect, bmpPaint);
+                }
+                if (onAlpha > 0) {
+                    bmpPaint.setAlpha(onAlpha);
+                    canvas.drawBitmap(cachedOn, null, dstRect, bmpPaint);
+                }
+                return;
+            }
+            drawVectorFallback(canvas);
+        }
+
+        private void drawVectorFallback(Canvas canvas) {
             float d = getResources().getDisplayMetrics().density;
             float w = getWidth();
             float h = getHeight();

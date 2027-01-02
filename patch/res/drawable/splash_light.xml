@@ -9,10 +9,10 @@
                 android:endColor="#ff0d152b" />
         </shape>
     </item>
-    <item android:width="124dip" android:height="124dip" android:gravity="center">
+    <item android:width="156dip" android:height="156dip" android:gravity="center">
         <bitmap
             android:gravity="fill"
-            android:src="@drawable/hake_splash_icon"
+            android:src="@drawable/hake_orig_logo"
             android:tileMode="disabled" />
     </item>
 </layer-list>

@@ -12,6 +12,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -19,17 +20,17 @@ import android.widget.LinearLayout;
 import mods.utils.LogUtils;
 
 /**
- * Branded Hakecord startup splash overlay shown immediately on MainActivity.onCreate so users
- * never see Discord's default splash screen before our custom background / welcome UI loads.
- * Displays the authentic rounded Hakecord app icon with a subtle glow and pulsing dots (no
- * plain text), then fades out smoothly once Discord's UI or HakecordAuthOverlay is ready.
+ * Branded Hakecord startup splash overlay shown immediately on MainActivity.onCreate.
+ * Combines the separated peeking HAKE-crowned mascot (bluecord_logo_big) rising seamlessly
+ * over the extracted original "Hakecord" speech-bubble chat card (hake_chat_card) with zero
+ * plain normal-font text, plus 3 pulsing sky-blue loading dots.
  */
 public final class HakecordSplashOverlay {
 
     private static final String TAG = "HakecordSplashOverlay";
     private static final String SPLASH_TAG = "hakecord_startup_splash_overlay";
-    private static final long MIN_SHOW_MS = 1000L;
-    private static final long MAX_SHOW_MS = 3500L;
+    private static final long MIN_SHOW_MS = 1150L;
+    private static final long MAX_SHOW_MS = 3600L;
     private static final long POLL_MS = 260L;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -79,51 +80,83 @@ public final class HakecordSplashOverlay {
             overlay.addView(scrim, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-            // Centered authentic rounded Hakecord app icon (no normal-font text) + pulsing dots
+            // Centered stacked lockup: separated peeking mascot + extracted "Hakecord" chat card
             LinearLayout center = new LinearLayout(activity);
             center.setOrientation(LinearLayout.VERTICAL);
-            center.setGravity(Gravity.CENTER);
+            center.setGravity(Gravity.CENTER_HORIZONTAL);
 
-            int iconSize = Math.round(124 * density);
-            FrameLayout iconFrame = new FrameLayout(activity);
-            GradientDrawable halo = new GradientDrawable();
-            halo.setShape(GradientDrawable.RECTANGLE);
-            halo.setCornerRadius(32f * density);
-            halo.setColor(0x285cb8ff);
-            iconFrame.setBackground(halo);
-            int pad = Math.round(8 * density);
-            iconFrame.setPadding(pad, pad, pad, pad);
+            int cardRes = HakecordTheme.resolveDrawable(activity, "hake_chat_card");
+            int mascotRes = HakecordTheme.resolveDrawable(activity, "bluecord_logo_big");
+            int origRes = HakecordTheme.resolveDrawable(activity, "hake_orig_logo");
 
-            int iconRes = HakecordTheme.resolveDrawable(activity, "hake_splash_icon");
-            if (iconRes == 0) {
-                iconRes = HakecordTheme.resolveDrawable(activity, "hake_about_icon");
-            }
-            if (iconRes == 0) {
-                iconRes = HakecordTheme.resolveDrawable(activity, "bluecord_logo_big");
-            }
-            if (iconRes != 0) {
-                ImageView iconView = new ImageView(activity);
-                iconView.setImageResource(iconRes);
-                iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                if (Build.VERSION.SDK_INT >= 21) {
-                    iconView.setElevation(10f * density);
-                }
-                iconFrame.addView(iconView, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
-            }
-            LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            fLp.bottomMargin = Math.round(24 * density);
-            center.addView(iconFrame, fLp);
+            final ObjectAnimator[] bobRef = new ObjectAnimator[1];
+            if (cardRes != 0 && mascotRes != 0) {
+                int cardW = Math.round(236 * density);
+                int cardH = Math.round(cardW * (177f / 552f)); // exact 552x177 aspect
+                int mascW = Math.round(215 * density);
+                int mascH = Math.round(mascW * (378f / 512f)); // exact 512x378 aspect
+                int overlap = Math.round(19 * density);        // paws grip right onto the card rim!
 
-            final ObjectAnimator breathe = ObjectAnimator.ofPropertyValuesHolder(
-                    iconFrame,
-                    PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -6f * density, 0f),
-                    PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.045f, 1f),
-                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.045f, 1f));
-            breathe.setDuration(1350L);
-            breathe.setRepeatCount(ValueAnimator.INFINITE);
-            breathe.setInterpolator(new AccelerateDecelerateInterpolator());
-            breathe.start();
+                FrameLayout lockup = new FrameLayout(activity);
+                lockup.setClipChildren(false);
+                int lockH = mascH + cardH - overlap;
+
+                // Card behind mascot so the mascot's authentic paws grip cleanly on top
+                ImageView cardView = new ImageView(activity);
+                cardView.setImageResource(cardRes);
+                cardView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                FrameLayout.LayoutParams cLp = new FrameLayout.LayoutParams(
+                        cardW, cardH, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+                lockup.addView(cardView, cLp);
+
+                ImageView mascotView = new ImageView(activity);
+                mascotView.setImageResource(mascotRes);
+                mascotView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                FrameLayout.LayoutParams mLp = new FrameLayout.LayoutParams(
+                        mascW, mascH, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                lockup.addView(mascotView, mLp);
+
+                LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
+                        Math.max(cardW, mascW) + Math.round(12 * density), lockH);
+                lLp.bottomMargin = Math.round(24 * density);
+                center.addView(lockup, lLp);
+
+                // Playful peek-up entrance animation (no plain text)
+                cardView.setTranslationY(14f * density);
+                cardView.setAlpha(0f);
+                cardView.animate()
+                        .translationY(0f).alpha(1f)
+                        .setDuration(320L)
+                        .setInterpolator(new OvershootInterpolator(1.05f))
+                        .start();
+
+                mascotView.setTranslationY(24f * density);
+                mascotView.setAlpha(0f);
+                mascotView.animate()
+                        .translationY(0f).alpha(1f)
+                        .setStartDelay(90L)
+                        .setDuration(380L)
+                        .setInterpolator(new OvershootInterpolator(1.25f))
+                        .withEndAction(() -> {
+                            ObjectAnimator bob = ObjectAnimator.ofPropertyValuesHolder(
+                                    mascotView,
+                                    PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -5f * density, 0f));
+                            bob.setDuration(1300L);
+                            bob.setRepeatCount(ValueAnimator.INFINITE);
+                            bob.setInterpolator(new AccelerateDecelerateInterpolator());
+                            bob.start();
+                            bobRef[0] = bob;
+                        })
+                        .start();
+            } else if (origRes != 0) {
+                ImageView fallback = new ImageView(activity);
+                fallback.setImageResource(origRes);
+                fallback.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                int sz = Math.round(170 * density);
+                LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(sz, sz);
+                fLp.bottomMargin = Math.round(24 * density);
+                center.addView(fallback, fLp);
+            }
 
             // 3 bouncing sky-blue dots
             LinearLayout dots = new LinearLayout(activity);
@@ -167,14 +200,14 @@ public final class HakecordSplashOverlay {
                 if (authView != null && authView.getVisibility() == View.VISIBLE) {
                     authVisible = true;
                 }
-                boolean ready = elapsed >= MIN_SHOW_MS && (authVisible || elapsed >= 2000L);
+                boolean ready = elapsed >= MIN_SHOW_MS && (authVisible || elapsed >= 2100L);
                 if (ready || elapsed >= MAX_SHOW_MS) {
                     overlay.animate()
                             .alpha(0f)
                             .setDuration(260L)
                             .withEndAction(() -> {
                                 try {
-                                    breathe.cancel();
+                                    if (bobRef[0] != null) bobRef[0].cancel();
                                     for (ObjectAnimator a : dotAnims) {
                                         if (a != null) a.cancel();
                                     }

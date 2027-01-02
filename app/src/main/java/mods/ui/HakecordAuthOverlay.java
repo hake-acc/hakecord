@@ -194,27 +194,53 @@ public final class HakecordAuthOverlay {
         body.setPadding(Math.round(24 * density), Math.round(headerH - 110 * density),
                 Math.round(24 * density), Math.round(28 * density));
 
-        // Big peeking authentic Hakecord mascot
+        // Separated authentic Hakecord mascot gripping the extracted "Hakecord" chat-bubble card
         int mascotRes = HakecordTheme.resolveDrawable(activity, "bluecord_logo_big");
-        if (mascotRes != 0) {
+        int cardRes = HakecordTheme.resolveDrawable(activity, "hake_chat_card");
+        if (mascotRes != 0 && cardRes != 0) {
+            int cardW = Math.round(252 * density);
+            int cardH = Math.round(cardW * (177f / 552f));
+            int mascW = Math.round(230 * density);
+            int mascH = Math.round(mascW * (378f / 512f));
+            int overlap = Math.round(21 * density);
+
+            FrameLayout lockup = new FrameLayout(activity);
+            lockup.setClipChildren(false);
+            ImageView cardView = new ImageView(activity);
+            cardView.setImageResource(cardRes);
+            cardView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            lockup.addView(cardView, new FrameLayout.LayoutParams(
+                    cardW, cardH, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+
             ImageView mascot = new ImageView(activity);
             mascot.setImageResource(mascotRes);
             mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            int mw = Math.round(256 * density);
-            int mh = Math.round(190 * density);
-            LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(mw, mh);
-            mLp.bottomMargin = Math.round(6 * density);
-            body.addView(mascot, mLp);
-        }
+            lockup.addView(mascot, new FrameLayout.LayoutParams(
+                    mascW, mascH, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
-        // Heading: "Welcome To Hakecord"
-        TextView heading = new TextView(activity);
-        heading.setText("Welcome To Hakecord");
-        heading.setTextColor(TITLE_BLUE);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f);
-        heading.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        heading.setGravity(Gravity.CENTER);
-        body.addView(heading, HakecordTheme.wrapWrap());
+            LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(
+                    Math.max(cardW, mascW) + Math.round(12 * density),
+                    mascH + cardH - overlap);
+            lLp.bottomMargin = Math.round(6 * density);
+            body.addView(lockup, lLp);
+        } else {
+            if (mascotRes != 0) {
+                ImageView mascot = new ImageView(activity);
+                mascot.setImageResource(mascotRes);
+                mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(
+                        Math.round(256 * density), Math.round(190 * density));
+                mLp.bottomMargin = Math.round(6 * density);
+                body.addView(mascot, mLp);
+            }
+            TextView heading = new TextView(activity);
+            heading.setText("Welcome To Hakecord");
+            heading.setTextColor(TITLE_BLUE);
+            heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f);
+            heading.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            heading.setGravity(Gravity.CENTER);
+            body.addView(heading, HakecordTheme.wrapWrap());
+        }
 
         // Version label
         TextView version = new TextView(activity);
