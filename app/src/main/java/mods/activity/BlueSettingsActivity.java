@@ -155,6 +155,10 @@ public class BlueSettingsActivity extends Activity implements SharedPreferences.
     public void onSharedPreferenceChanged(SharedPreferences sp, String s) {
         needsActivityRefresh = true;
         needsFragmentRefresh = true;
+        try {
+            mods.rn.HakeRNHooks.refreshConfig();
+        } catch (Throwable ignored) {
+        }
 
         if (StoragePermissionUtils.needsPermissionForKey(s) && !StoragePermissionUtils.hasStoragePermission(this)) {
             ToastUtil.customToast(this, "Storage permissions are needed to use this feature!");

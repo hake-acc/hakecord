@@ -55,6 +55,23 @@ public class StoragePermissionUtils {
                 PreferenceKeys.BACKGROUND_BLUR_LEVEL.equals(key) ||
                 PreferenceKeys.CUSTOM_FONT.equals(key) ||
                 PreferenceKeys.CUSTOM_FONT_PATH.equals(key) ||
-                PreferenceKeys.SNI_CHECK_BYPASS.equals(key);
+                PreferenceKeys.SNI_CHECK_BYPASS.equals(key) ||
+                PreferenceKeys.SQUARE_PICTURES.equals(key) ||
+                PreferenceKeys.MARQUEE_NAMES.equals(key) ||
+                PreferenceKeys.RESIZE_ICONS.equals(key) ||
+                PreferenceKeys.REMOVE_ANIMATED_ICONS.equals(key) ||
+                PreferenceKeys.REMOVE_GIFT_BUTTON.equals(key) ||
+                PreferenceKeys.HIDE_CALL_BUTTONS.equals(key) ||
+                PreferenceKeys.HIDE_INVITE_BUTTON.equals(key) ||
+                PreferenceKeys.COLOR_MODE.equals(key) ||
+                PreferenceKeys.COLOR_TEXT_INCOMING.equals(key) ||
+                PreferenceKeys.COLOR_TEXT_OUTGOING.equals(key) ||
+                PreferenceKeys.COLOR_DELETED_MESSAGE.equals(key) ||
+                PreferenceKeys.COLOR_AUTHORS_ENABLE.equals(key) ||
+                PreferenceKeys.COLOR_AUTHORS_INCOMING.equals(key) ||
+                PreferenceKeys.COLOR_AUTHORS_OUTGOING.equals(key) ||
+                PreferenceKeys.COLOR_ANIMATE_TYPING.equals(key) ||
+                PreferenceKeys.COLOR_ANIMATE_MESSAGE.equals(key) ||
+                PreferenceKeys.RAINBOW_CYCLE_SPEED.equals(key);
     }
 }

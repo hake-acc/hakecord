@@ -1238,6 +1238,8 @@
 
     invoke-virtual {p1, v0, p2}, Landroid/view/View;->setTag(ILjava/lang/Object;)V
 
+    invoke-static {p1, p2}, Lmods/rn/HakeRNHooks;->applyViewVisibility(Landroid/view/View;Ljava/lang/String;)V
+
     invoke-direct {p0, p1}, Lcom/facebook/react/uimanager/BaseViewManager;->updateViewContentDescription(Landroid/view/View;)V
 
     return-void
@@ -3067,6 +3069,8 @@
     invoke-virtual {p1, v0, p2}, Landroid/view/View;->setTag(ILjava/lang/Object;)V
 
     invoke-virtual {p1, p2}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+
+    invoke-static {p1, p2}, Lmods/rn/HakeRNHooks;->applyViewVisibility(Landroid/view/View;Ljava/lang/String;)V
 
     return-void
 .end method

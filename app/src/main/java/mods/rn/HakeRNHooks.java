@@ -1,5 +1,7 @@
 package mods.rn;
 
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -10,8 +12,17 @@ import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
+import android.text.Spannable;
+import android.text.Spanned;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.MetricAffectingSpan;
+import android.text.style.UpdateAppearance;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewParent;
 import android.view.Window;
 import android.widget.TextView;
 
@@ -21,12 +32,16 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
+import java.lang.reflect.Method;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,6 +60,7 @@ import mods.utils.LogUtils;
  *
  * - WebSocketModule.sendEvent (incoming gateway JSON)
  * - NetworkingModule.sendRequestInternalReal (outgoing REST request bodies)
+ * - React Native text/image/view managers for the theme mods
  *
  * All state kept here is self contained and only depends on Android + mods.preference.
  */
@@ -58,11 +74,22 @@ public final class HakeRNHooks {
     private static final String KEY_ANTI_EDIT = PreferenceKeys.ANTI_EDIT_MODE;
     private static final String KEY_STICKER_SPOOF = PreferenceKeys.STICKER_SPOOF;
     private static final String KEY_CDN = "https://cdn.discordapp.com";
+    private static final String DELETED_SUFFIX = " (DELETED)";
 
     private static final int MAX_CACHE = 2500;
+    private static final int MAX_INDEX = 6000;
 
     private static final Pattern EMOJI_PATTERN =
             Pattern.compile("<(a?):([^:>]+):(\\d+)>");
+    private static final Pattern SIZE_PARAM =
+            Pattern.compile("([?&])size=\\d+");
+
+    private static final int[] RAINBOW_COLORS = {
+            0xffe5e5ea, 0xfffea7b9, 0xffcd9aec, 0xffb5b8f8, 0xff87beff,
+            0xff97f2c3, 0xffbbe061, 0xfff9e560, 0xffffb43f, 0xffcfa075,
+            0xffe5e5ea
+    };
+    private static final ArgbEvaluator ARGB_EVALUATOR = new ArgbEvaluator();
 
     private static final Object LOCK = new Object();
     private static final LinkedHashMap<String, MessageInfo> MESSAGE_CACHE =
@@ -72,18 +99,59 @@ public final class HakeRNHooks {
                     return size() > MAX_CACHE;
                 }
             };
+    // Text shown by a message -> owning message (for native text color/rainbow hooks).
+    private static final LinkedHashMap<String, MessageInfo> TEXT_INDEX =
+            new LinkedHashMap<String, MessageInfo>(MAX_CACHE * 2, 0.75f, false) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, MessageInfo> eldest) {
+                    return size() > MAX_INDEX;
+                }
+            };
+    // Author display name -> owning message (for author color hook).
+    private static final LinkedHashMap<String, MessageInfo> AUTHOR_INDEX =
+            new LinkedHashMap<String, MessageInfo>(1024, 0.75f, false) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, MessageInfo> eldest) {
+                    return size() > MAX_INDEX;
+                }
+            };
     private static final LinkedHashMap<String, String> STICKER_EXTENSIONS =
             new LinkedHashMap<String, String>(256, 0.75f, true);
     private static final LinkedHashMap<String, Boolean> EMOJI_ANIMATED =
             new LinkedHashMap<String, Boolean>(512, 0.75f, true);
+    // Guild role id -> packed (position << 24) | rgb color for Match Role Color.
+    private static final LinkedHashMap<String, Integer> ROLE_COLORS =
+            new LinkedHashMap<String, Integer>(1024, 0.75f, true);
     private static final LinkedHashMap<Integer, String> REQUEST_URLS =
             new LinkedHashMap<Integer, String>(256, 0.75f, true);
+    private static final WeakHashMap<TextView, ValueAnimator> TYPING_ANIMATORS =
+            new WeakHashMap<TextView, ValueAnimator>();
 
+    private static volatile Object reactContext;
     private static volatile String selfUserId = "";
     private static volatile int actualPremiumType = 0;
     private static volatile boolean backgroundImageReady = false;
     private static volatile Typeface cachedCustomFont;
     private static volatile String cachedCustomFontKey = "";
+
+    // Cached preference values (refreshed by HakecordInit / BlueSettingsActivity).
+    private static volatile String textColorMode = "Default";
+    private static volatile int incomingTextColor = 0xffffffff;
+    private static volatile int outgoingTextColor = 0xffffffff;
+    private static volatile int deletedMessageColor = 0xffe00404;
+    private static volatile boolean customAuthorColors = false;
+    private static volatile int incomingAuthorTextColor = 0xffffffff;
+    private static volatile int outgoingAuthorTextColor = 0xffffffff;
+    private static volatile boolean animateTypingBox = false;
+    private static volatile boolean animateTextMessages = false;
+    private static volatile int rainbowDuration = 2500;
+    private static volatile boolean squarePictures = false;
+    private static volatile boolean marqueeNames = false;
+    private static volatile boolean resizeIcons = false;
+    private static volatile boolean removeAnimatedIcons = false;
+    private static volatile boolean removeGiftButton = false;
+    private static volatile boolean removeCallButtons = false;
+    private static volatile boolean removeInviteButton = false;
 
     // Discord 359 dark theme surface colors. Only neutral surfaces are remapped so
     // buttons, badges and accent colors keep their original appearance.
@@ -98,21 +166,146 @@ public final class HakeRNHooks {
     private HakeRNHooks() {
     }
 
+    /**
+     * Reloads the cached pref values. Called from HakecordInit and whenever a setting changes.
+     */
+    public static void refreshConfig() {
+        try {
+            textColorMode = Prefs.getString(PreferenceKeys.COLOR_MODE, "Default");
+            incomingTextColor = Prefs.getInt(PreferenceKeys.COLOR_TEXT_INCOMING, Color.WHITE);
+            outgoingTextColor = Prefs.getInt(PreferenceKeys.COLOR_TEXT_OUTGOING, Color.WHITE);
+            deletedMessageColor = Prefs.getInt(
+                    PreferenceKeys.COLOR_DELETED_MESSAGE, Color.parseColor("#e00404"));
+            customAuthorColors = Prefs.getBoolean(PreferenceKeys.COLOR_AUTHORS_ENABLE, false);
+            incomingAuthorTextColor = Prefs.getInt(PreferenceKeys.COLOR_AUTHORS_INCOMING, Color.WHITE);
+            outgoingAuthorTextColor = Prefs.getInt(PreferenceKeys.COLOR_AUTHORS_OUTGOING, Color.WHITE);
+            animateTypingBox = Prefs.getBoolean(PreferenceKeys.COLOR_ANIMATE_TYPING, false);
+            animateTextMessages = Prefs.getBoolean(PreferenceKeys.COLOR_ANIMATE_MESSAGE, false);
+            switch (Prefs.getInt(PreferenceKeys.RAINBOW_CYCLE_SPEED, 3)) {
+                case 0: rainbowDuration = 10000; break;
+                case 1: rainbowDuration = 7500; break;
+                case 2: rainbowDuration = 5000; break;
+                case 3: rainbowDuration = 2500; break;
+                case 4: rainbowDuration = 1000; break;
+                default: rainbowDuration = 5000; break;
+            }
+            squarePictures = Prefs.getBoolean(PreferenceKeys.SQUARE_PICTURES, false);
+            marqueeNames = Prefs.getBoolean(PreferenceKeys.MARQUEE_NAMES, false);
+            resizeIcons = Prefs.getBoolean(PreferenceKeys.RESIZE_ICONS, false);
+            removeAnimatedIcons = Prefs.getBoolean(PreferenceKeys.REMOVE_ANIMATED_ICONS, false);
+            removeGiftButton = Prefs.getBoolean(PreferenceKeys.REMOVE_GIFT_BUTTON, false);
+            removeCallButtons = Prefs.getBoolean(PreferenceKeys.HIDE_CALL_BUTTONS, false);
+            removeInviteButton = Prefs.getBoolean(PreferenceKeys.HIDE_INVITE_BUTTON, false);
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "refreshConfig failed", e);
+        }
+    }
+
     private static final class MessageInfo {
         final String id;
         final String channelId;
         final String author;
+        final String authorAlt;
+        final String authorId;
         final String attachments;
+        final String rawJson;
         String lastContent;
         String displayContent;
+        boolean deleted;
+        int roleColor;
 
-        MessageInfo(String id, String channelId, String author, String content, String attachments) {
+        MessageInfo(String id, String channelId, String author, String authorAlt, String authorId,
+                    String content, String attachments, String rawJson) {
             this.id = id;
             this.channelId = channelId;
-            this.author = author;
+            this.author = author == null ? "" : author;
+            this.authorAlt = authorAlt == null ? "" : authorAlt;
+            this.authorId = authorId == null ? "" : authorId;
             this.lastContent = content == null ? "" : content;
             this.displayContent = this.lastContent;
             this.attachments = attachments == null ? "" : attachments;
+            this.rawJson = rawJson == null ? "" : rawJson;
+        }
+
+        boolean isSelf() {
+            String self = selfUserId;
+            return self != null && !self.isEmpty() && self.equals(authorId);
+        }
+    }
+
+    private static final class HakeTextColorSpan extends ForegroundColorSpan {
+        HakeTextColorSpan(int color) {
+            super(color);
+        }
+    }
+
+    private static final class HakeFontSpan extends MetricAffectingSpan {
+        private final Typeface typeface;
+
+        HakeFontSpan(Typeface typeface) {
+            this.typeface = typeface;
+        }
+
+        @Override
+        public void updateDrawState(TextPaint paint) {
+            apply(paint);
+        }
+
+        @Override
+        public void updateMeasureState(TextPaint paint) {
+            apply(paint);
+        }
+
+        private void apply(TextPaint paint) {
+            try {
+                Typeface current = paint.getTypeface();
+                int style = current == null ? 0 : current.getStyle();
+                paint.setTypeface(style == 0 || style == typeface.getStyle()
+                        ? typeface
+                        : Typeface.create(typeface, style));
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static final class RainbowSpan extends android.text.style.CharacterStyle
+            implements UpdateAppearance {
+        @Override
+        public void updateDrawState(TextPaint paint) {
+            try {
+                paint.setColor(currentRainbowColor());
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static int currentRainbowColor() {
+        int duration = rainbowDuration;
+        if (duration <= 0) {
+            duration = 2500;
+        }
+        long cycle = (long) duration * 2L;
+        long t = SystemClock.uptimeMillis() % cycle;
+        float phase = (float) t / (float) duration;
+        if (phase > 1f) {
+            phase = 2f - phase;
+        }
+        float pos = phase * (RAINBOW_COLORS.length - 1);
+        int index = (int) pos;
+        if (index >= RAINBOW_COLORS.length - 1) {
+            return RAINBOW_COLORS[RAINBOW_COLORS.length - 1];
+        }
+        float frac = pos - index;
+        return (Integer) ARGB_EVALUATOR.evaluate(
+                frac, RAINBOW_COLORS[index], RAINBOW_COLORS[index + 1]);
+    }
+
+    /**
+     * Called from WebSocketModule.sendEvent so bulk delete can emit synthetic message updates.
+     */
+    public static void captureReactContext(Context context) {
+        if (context != null) {
+            reactContext = context;
         }
     }
 
@@ -130,7 +323,7 @@ public final class HakeRNHooks {
             if (!containsAny(json,
                     "\"MESSAGE_CREATE\"", "\"MESSAGE_UPDATE\"", "\"MESSAGE_DELETE\"",
                     "\"MESSAGE_DELETE_BULK\"", "\"READY\"", "\"USER_UPDATE\"",
-                    "\"GUILD_CREATE\"", "\"premium_type\"")) {
+                    "\"CURRENT_USER_UPDATE\"", "\"GUILD_CREATE\"", "\"premium_type\"")) {
                 return json;
             }
 
@@ -148,6 +341,7 @@ public final class HakeRNHooks {
                 case "READY":
                     return handleReady(root, data);
                 case "USER_UPDATE":
+                case "CURRENT_USER_UPDATE":
                     return handleUserUpdate(root, data);
                 case "GUILD_CREATE":
                     cacheGuildStickers(data);
@@ -176,7 +370,11 @@ public final class HakeRNHooks {
      */
     public static void trackRequest(String url, int requestId) {
         try {
-            if (url == null || !url.contains("/channels/") || !url.contains("/messages")) {
+            if (url == null) {
+                return;
+            }
+            if (!((url.contains("/channels/") && url.contains("/messages"))
+                    || url.contains("/users/@me"))) {
                 return;
             }
             synchronized (REQUEST_URLS) {
@@ -196,8 +394,6 @@ public final class HakeRNHooks {
 
     /**
      * Called from s50/f0.D before a REST response body is emitted to JavaScript.
-     * Message history is cached here so anti-delete/anti-edit also work for messages that
-     * were loaded over REST instead of arriving as gateway MESSAGE_CREATE events.
      */
     public static String processResponse(int requestId, String data) {
         try {
@@ -208,7 +404,15 @@ public final class HakeRNHooks {
             synchronized (REQUEST_URLS) {
                 url = REQUEST_URLS.remove(requestId);
             }
-            if (url == null || !url.contains("/messages")) {
+            if (url == null) {
+                return data;
+            }
+            if (url.contains("/users/@me")
+                    && !url.contains("/users/@me/")
+                    && !url.contains("/guilds")) {
+                return spoofUserResponse(data);
+            }
+            if (!url.contains("/messages")) {
                 return data;
             }
             String trimmed = data.trim();
@@ -236,25 +440,31 @@ public final class HakeRNHooks {
         return data;
     }
 
-    private static void cacheRestMessage(JSONObject data) {
-        String id = data.optString("id", "");
-        if (id.isEmpty()) {
-            return;
-        }
-        String content = data.has("content") && !data.isNull("content")
-                ? data.optString("content", "")
-                : "";
-        synchronized (LOCK) {
-            if (MESSAGE_CACHE.containsKey(id)) {
-                return;
+    private static String spoofUserResponse(String data) {
+        try {
+            String trimmed = data.trim();
+            if (trimmed.isEmpty() || trimmed.charAt(0) != '{') {
+                return data;
             }
-            MESSAGE_CACHE.put(id, new MessageInfo(
-                    id,
-                    data.optString("channel_id", ""),
-                    getAuthorName(data),
-                    content,
-                    buildAttachmentSummary(data)));
+            JSONObject user = new JSONObject(trimmed);
+            String id = user.optString("id", "");
+            if (!id.isEmpty()) {
+                selfUserId = id;
+            }
+            int premium = user.optInt("premium_type", actualPremiumType);
+            actualPremiumType = premium;
+            if (shouldSpoofPremium() && premium != 2) {
+                user.put("premium_type", 2);
+                return user.toString();
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "spoofUserResponse failed", e);
         }
+        return data;
+    }
+
+    private static void cacheRestMessage(JSONObject data) {
+        cacheMessage(data, false);
     }
 
     /**
@@ -379,8 +589,45 @@ public final class HakeRNHooks {
                         ? custom
                         : Typeface.create(custom, style));
             }
+            startRainbowTyping(view);
         } catch (Throwable e) {
             LogUtils.log(TAG, "applyCustomFontToTextView failed", e);
+        }
+    }
+
+    private static void startRainbowTyping(final TextView view) {
+        if (!animateTypingBox) {
+            return;
+        }
+        synchronized (TYPING_ANIMATORS) {
+            if (TYPING_ANIMATORS.containsKey(view)) {
+                return;
+            }
+            ValueAnimator va = new ValueAnimator();
+            va.setIntValues(RAINBOW_COLORS);
+            va.setEvaluator(new ArgbEvaluator());
+            va.addUpdateListener(animation ->
+                    view.setTextColor((Integer) animation.getAnimatedValue()));
+            va.setRepeatMode(ValueAnimator.REVERSE);
+            va.setRepeatCount(-1);
+            va.setDuration(rainbowDuration);
+            view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    synchronized (TYPING_ANIMATORS) {
+                        ValueAnimator anim = TYPING_ANIMATORS.remove(v);
+                        if (anim != null) {
+                            anim.cancel();
+                        }
+                    }
+                }
+            });
+            TYPING_ANIMATORS.put(view, va);
+            va.start();
         }
     }
 
@@ -394,6 +641,294 @@ public final class HakeRNHooks {
             cachedCustomFont = CustomFont.load();
         }
         return cachedCustomFont;
+    }
+
+    /**
+     * Called from br.r.h branches / ReactTextViewManager / br.d for every text spannable.
+     * Applies message text colors, author colors, deleted color, rainbow and custom font.
+     */
+    public static void postProcessSpannable(Spannable spannable) {
+        if (spannable == null) {
+            return;
+        }
+        try {
+            int length = spannable.length();
+            removeSpans(spannable, HakeTextColorSpan.class);
+            removeSpans(spannable, RainbowSpan.class);
+            removeSpans(spannable, HakeFontSpan.class);
+            if (length == 0) {
+                return;
+            }
+
+            String raw = spannable.toString();
+            String trimmed = raw.trim();
+            if (trimmed.isEmpty()) {
+                return;
+            }
+
+            Object span = null;
+            boolean deleted = raw.contains(DELETED_SUFFIX);
+            if (deleted) {
+                span = new HakeTextColorSpan(deletedMessageColor);
+            } else {
+                MessageInfo message = lookupMessage(trimmed);
+                if (message != null) {
+                    if (animateTextMessages) {
+                        span = new RainbowSpan();
+                    } else if ("Custom Colors".equals(textColorMode)) {
+                        int color = message.isSelf() ? outgoingTextColor : incomingTextColor;
+                        span = new HakeTextColorSpan(color);
+                    } else if ("Match Role Color".equals(textColorMode)
+                            && message.roleColor != 0) {
+                        span = new HakeTextColorSpan(message.roleColor);
+                    }
+                } else if (customAuthorColors) {
+                    MessageInfo author = lookupAuthor(trimmed);
+                    if (author != null) {
+                        int color = author.isSelf() ? outgoingAuthorTextColor : incomingAuthorTextColor;
+                        span = new HakeTextColorSpan(color);
+                    }
+                }
+            }
+            if (span != null) {
+                spannable.setSpan(span, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            Typeface custom = getCustomTypeface();
+            if (custom != null) {
+                spannable.setSpan(new HakeFontSpan(custom), 0, length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "postProcessSpannable failed", e);
+        }
+    }
+
+    private static void removeSpans(Spannable spannable, Class<?> type) {
+        Object[] spans = spannable.getSpans(0, spannable.length(), type);
+        for (Object span : spans) {
+            spannable.removeSpan(span);
+        }
+    }
+
+    private static MessageInfo lookupMessage(String text) {
+        if (text.isEmpty()) {
+            return null;
+        }
+        String stripped = stripMarkdown(text);
+        synchronized (LOCK) {
+            MessageInfo info = TEXT_INDEX.get(text);
+            if (info == null && !stripped.equals(text)) {
+                info = TEXT_INDEX.get(stripped);
+            }
+            if (info == null && text.length() >= 8) {
+                // Fallback for messages with mentions/emoji transformed by the JS renderer.
+                for (MessageInfo candidate : MESSAGE_CACHE.values()) {
+                    String content = candidate.displayContent;
+                    if (content != null && content.length() >= 8
+                            && (text.contains(content) || content.contains(text))) {
+                        return candidate;
+                    }
+                }
+            }
+            return info;
+        }
+    }
+
+    private static MessageInfo lookupAuthor(String text) {
+        if (text.isEmpty()) {
+            return null;
+        }
+        synchronized (LOCK) {
+            return AUTHOR_INDEX.get(text);
+        }
+    }
+
+    private static String stripMarkdown(String value) {
+        try {
+            String out = value;
+            out = out.replace("**", "").replace("__", "").replace("~~", "")
+                    .replace("||", "").replace("`", "").replace("*", "")
+                    .replace("_", "");
+            return out;
+        } catch (Throwable e) {
+            return value;
+        }
+    }
+
+    /**
+     * Called from br.d.onDraw so rainbow spans repaint smoothly and marquee stays enabled.
+     */
+    public static void onTextViewDraw(TextView view) {
+        if (view == null) {
+            return;
+        }
+        try {
+            if (marqueeNames && view.getMaxLines() == 1) {
+                if (view.getEllipsize() != TextUtils.TruncateAt.MARQUEE) {
+                    view.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+                    view.setMarqueeRepeatLimit(-1);
+                }
+                if (!view.isSelected()) {
+                    view.setSelected(true);
+                }
+            }
+            if (animateTextMessages) {
+                CharSequence cs = view.getText();
+                if (cs instanceof Spanned) {
+                    RainbowSpan[] spans = ((Spanned) cs).getSpans(
+                            0, cs.length(), RainbowSpan.class);
+                    if (spans != null && spans.length > 0) {
+                        view.postInvalidateOnAnimation();
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "onTextViewDraw failed", e);
+        }
+    }
+
+    /**
+     * Called from ReactTextViewManager.onAfterUpdateTransaction to apply marquee.
+     */
+    public static void applyMarquee(TextView view) {
+        if (view == null || !marqueeNames) {
+            return;
+        }
+        try {
+            if (view.getMaxLines() == 1) {
+                view.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+                view.setMarqueeRepeatLimit(-1);
+                view.setSelected(true);
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "applyMarquee failed", e);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Image / button mods
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * Called from tq/j.f after the image source URI is read from the React props.
+     */
+    public static String processImageUri(String uri) {
+        try {
+            if (uri == null || uri.isEmpty()) {
+                return uri;
+            }
+            if (!isDiscordIconUri(uri)) {
+                return uri;
+            }
+            String result = uri;
+            if (removeAnimatedIcons) {
+                int q = result.indexOf('?');
+                String base = q >= 0 ? result.substring(0, q) : result;
+                String query = q >= 0 ? result.substring(q) : "";
+                int hash = base.indexOf('#');
+                if (hash >= 0) {
+                    query = base.substring(hash) + query;
+                    base = base.substring(0, hash);
+                }
+                if (base.endsWith(".gif") || base.endsWith(".webp")) {
+                    base = base.substring(0, base.length() - 4) + ".png";
+                    result = base + query;
+                }
+            }
+            if (resizeIcons) {
+                Matcher matcher = SIZE_PARAM.matcher(result);
+                if (matcher.find()) {
+                    result = matcher.replaceFirst("$1size=512");
+                } else {
+                    result = result + (result.contains("?") ? "&" : "?") + "size=512";
+                }
+            }
+            return result;
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "processImageUri failed", e);
+            return uri;
+        }
+    }
+
+    private static boolean isDiscordIconUri(String uri) {
+        if (!(uri.contains("discordapp.com") || uri.contains("discord.com"))) {
+            return false;
+        }
+        return uri.contains("/avatars/")
+                || uri.contains("/icons/")
+                || uri.contains("/emojis/")
+                || uri.contains("/app-icons/")
+                || uri.contains("/embed/avatars/")
+                || uri.contains("/banners/");
+    }
+
+    /**
+     * Called from the React Native image border radius setters.
+     */
+    public static float fixImageRadius(float radius) {
+        return squarePictures ? 0f : radius;
+    }
+
+    /**
+     * Called from BaseViewManager.setAccessibilityLabel / setTestId.
+     */
+    public static void applyViewVisibility(View view, String value) {
+        if (view == null || value == null || value.isEmpty()) {
+            return;
+        }
+        try {
+            String low = value.trim().toLowerCase(Locale.US);
+            boolean hide = false;
+            if (removeGiftButton && (low.contains("gift_button")
+                    || low.contains("giftbutton")
+                    || low.contains("gifticon")
+                    || low.contains("chatinputactionbuttongift")
+                    || low.equals("gift")
+                    || low.contains("nitro gift")
+                    || low.contains("gift icon")
+                    || low.contains("send a gift"))) {
+                hide = true;
+            }
+            if (!hide && removeCallButtons && (low.contains("call_chat_button")
+                    || low.equals("call")
+                    || low.contains("start call")
+                    || low.contains("start video call")
+                    || low.contains("voice call")
+                    || low.contains("video call")
+                    || low.contains("callbutton")
+                    || low.contains("call button"))) {
+                hide = true;
+            }
+            if (!hide && removeInviteButton && (low.contains("invite_button")
+                    || low.equals("invite")
+                    || low.contains("invite friends")
+                    || low.contains("invitebutton")
+                    || low.contains("invite button")
+                    || low.contains("create invite"))) {
+                hide = true;
+            }
+            if (!hide) {
+                return;
+            }
+            View target = view;
+            ViewParent parent = target.getParent();
+            for (int i = 0; i < 6 && parent instanceof View; i++) {
+                View parentView = (View) parent;
+                if (parentView.isClickable()) {
+                    target = parentView;
+                    break;
+                }
+                parent = parentView.getParent();
+            }
+            target.setVisibility(View.GONE);
+            target.setAlpha(0f);
+            if (target != view) {
+                view.setVisibility(View.GONE);
+                view.setAlpha(0f);
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "applyViewVisibility failed", e);
+        }
     }
 
     /**
@@ -427,7 +962,7 @@ public final class HakeRNHooks {
     private static boolean hasBackgroundImage() {
         try {
             String path = Prefs.getString(PreferenceKeys.BACKGROUND_PATH, null);
-            return path != null && !path.isEmpty() && new java.io.File(path).exists();
+            return path != null && !path.isEmpty() && new File(path).exists();
         } catch (Throwable ignored) {
             return false;
         }
@@ -440,9 +975,6 @@ public final class HakeRNHooks {
                 return true;
             }
         }
-        // React Native exposes many more neutral surface shades than the handful of
-        // palette constants above. Treat dark/light neutral grays as surfaces as well so
-        // chat panes, server list, sheets and header backgrounds are all covered.
         int r = (rgb >> 16) & 0xff;
         int g = (rgb >> 8) & 0xff;
         int b = rgb & 0xff;
@@ -463,7 +995,7 @@ public final class HakeRNHooks {
     /**
      * Applies the custom background color/image to the activity window and decor. The
      * React Native surface views are made transparent (for image mode) or recolored (for
-     * color mode) by mapBackgroundColor.
+     * color mode) by mapBackgroundColor and a delayed view-tree pass.
      */
     public static void applyActivityBackground(Activity activity) {
         if (activity == null) {
@@ -472,7 +1004,7 @@ public final class HakeRNHooks {
         try {
             int mode = Prefs.getInt(PreferenceKeys.BACKGROUND_MODE, Background.MODE_OFF);
             Window window = activity.getWindow();
-            View decor = window == null ? null : window.getDecorView();
+            final View decor = window == null ? null : window.getDecorView();
             if (mode == Background.MODE_OFF) {
                 backgroundImageReady = false;
                 return;
@@ -483,12 +1015,13 @@ public final class HakeRNHooks {
             }
             if (mode == Background.MODE_COLOR) {
                 int custom = Prefs.getInt(PreferenceKeys.BACKGROUND_COLOR, Color.BLACK);
-                int opaque = Color.rgb(Color.red(custom), Color.green(custom), Color.blue(custom));
+                final int opaque = Color.rgb(Color.red(custom), Color.green(custom), Color.blue(custom));
                 if (window != null) {
                     window.setBackgroundDrawable(new ColorDrawable(opaque));
                 }
                 if (decor != null) {
                     decor.setBackgroundColor(opaque);
+                    scheduleBackgroundPass(decor, mode, opaque);
                 }
                 backgroundImageReady = false;
                 return;
@@ -513,11 +1046,58 @@ public final class HakeRNHooks {
                         ((BitmapDrawable) d2).setGravity(Gravity.FILL);
                     }
                     decor.setBackground(d2);
+                    scheduleBackgroundPass(decor, mode, Color.TRANSPARENT);
                 }
                 backgroundImageReady = true;
             }
         } catch (Throwable e) {
             LogUtils.log(TAG, "applyActivityBackground failed", e);
+        }
+    }
+
+    private static void scheduleBackgroundPass(final View decor, final int mode, final int color) {
+        final Runnable pass = new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (decor.isAttachedToWindow()) {
+                        applyBackgroundPass(decor, mode, color);
+                    }
+                } catch (Throwable e) {
+                    LogUtils.log(TAG, "background pass failed", e);
+                }
+            }
+        };
+        decor.post(pass);
+        decor.postDelayed(pass, 1200L);
+        decor.postDelayed(pass, 3000L);
+    }
+
+    private static void applyBackgroundPass(View view, int mode, int targetColor) {
+        if (view == null) {
+            return;
+        }
+        try {
+            Drawable background = view.getBackground();
+            if (background instanceof ColorDrawable) {
+                int current = ((ColorDrawable) background).getColor();
+                if ((current >>> 24) == 0) {
+                    // already transparent
+                } else if (isDiscordSurfaceColor(current)) {
+                    if (mode == Background.MODE_COLOR) {
+                        ((ColorDrawable) background).setColor(targetColor);
+                    } else if (mode == Background.MODE_FILE) {
+                        ((ColorDrawable) background).setColor(current & 0x00ffffff);
+                    }
+                }
+            }
+            if (view instanceof android.view.ViewGroup) {
+                android.view.ViewGroup group = (android.view.ViewGroup) view;
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    applyBackgroundPass(group.getChildAt(i), mode, targetColor);
+                }
+            }
+        } catch (Throwable ignored) {
         }
     }
 
@@ -619,6 +1199,7 @@ public final class HakeRNHooks {
     }
 
     private static void cacheStickersFromGuild(JSONObject guild) {
+        cacheRolesFromGuild(guild);
         JSONArray stickers = guild.optJSONArray("stickers");
         if (stickers != null) {
             synchronized (LOCK) {
@@ -654,6 +1235,71 @@ public final class HakeRNHooks {
         }
     }
 
+    private static void cacheRolesFromGuild(JSONObject guild) {
+        JSONArray roles = guild.optJSONArray("roles");
+        if (roles == null) {
+            return;
+        }
+        synchronized (LOCK) {
+            for (int i = 0; i < roles.length(); i++) {
+                JSONObject role = roles.optJSONObject(i);
+                if (role == null) {
+                    continue;
+                }
+                String id = role.optString("id", "");
+                if (id.isEmpty()) {
+                    continue;
+                }
+                int color = role.optInt("color", 0) & 0x00ffffff;
+                int position = role.optInt("position", 0) & 0xff;
+                ROLE_COLORS.put(id, (position << 24) | color);
+            }
+            if (ROLE_COLORS.size() > 6000) {
+                Iterator<Map.Entry<String, Integer>> it = ROLE_COLORS.entrySet().iterator();
+                while (it.hasNext() && ROLE_COLORS.size() > 5000) {
+                    it.next();
+                    it.remove();
+                }
+            }
+        }
+    }
+
+    private static int resolveRoleColor(JSONObject data) {
+        try {
+            JSONObject member = data.optJSONObject("member");
+            if (member == null) {
+                return 0;
+            }
+            JSONArray roles = member.optJSONArray("roles");
+            if (roles == null || roles.length() == 0) {
+                return 0;
+            }
+            int bestPosition = -1;
+            int bestColor = 0;
+            synchronized (LOCK) {
+                for (int i = 0; i < roles.length(); i++) {
+                    String id = roles.optString(i, "");
+                    if (id.isEmpty()) {
+                        continue;
+                    }
+                    Integer packed = ROLE_COLORS.get(id);
+                    if (packed == null) {
+                        continue;
+                    }
+                    int color = packed & 0x00ffffff;
+                    int position = (packed >>> 24) & 0xff;
+                    if (color != 0 && position >= bestPosition) {
+                        bestPosition = position;
+                        bestColor = color;
+                    }
+                }
+            }
+            return bestColor == 0 ? 0 : (0xff000000 | bestColor);
+        } catch (Throwable ignored) {
+            return 0;
+        }
+    }
+
     private static boolean isEmojiAnimated(String id) {
         synchronized (LOCK) {
             Boolean animated = EMOJI_ANIMATED.get(id);
@@ -668,10 +1314,13 @@ public final class HakeRNHooks {
         }
 
         String username = getAuthorName(data);
+        String authorAlt = getAuthorGlobalName(data);
+        String authorId = getAuthorId(data);
         String content = data.has("content") && !data.isNull("content")
                 ? data.optString("content", "")
                 : "";
         String attachmentSummary = buildAttachmentSummary(data);
+        String rawJson = data.toString();
 
         synchronized (LOCK) {
             MessageInfo existing = MESSAGE_CACHE.get(id);
@@ -683,13 +1332,77 @@ public final class HakeRNHooks {
                         id,
                         data.optString("channel_id", ""),
                         username,
+                        authorAlt,
+                        authorId,
                         content,
-                        attachmentSummary);
+                        attachmentSummary,
+                        rawJson);
+                info.roleColor = resolveRoleColor(data);
                 MESSAGE_CACHE.put(id, info);
+                indexMessageLocked(info);
             } else if (data.has("content")) {
+                removeIndexLocked(existing);
                 existing.lastContent = content;
                 existing.displayContent = content;
+                existing.roleColor = resolveRoleColor(data);
+                indexMessageLocked(existing);
             }
+        }
+    }
+
+    private static void indexMessageLocked(MessageInfo info) {
+        if (info == null) {
+            return;
+        }
+        String content = info.lastContent == null ? "" : info.lastContent.trim();
+        String display = info.displayContent == null ? "" : info.displayContent.trim();
+        if (!content.isEmpty()) {
+            TEXT_INDEX.put(content, info);
+            String stripped = stripMarkdown(content).trim();
+            if (!stripped.isEmpty() && !stripped.equals(content)) {
+                TEXT_INDEX.put(stripped, info);
+            }
+        }
+        if (!display.isEmpty()) {
+            TEXT_INDEX.put(display, info);
+            String stripped = stripMarkdown(display).trim();
+            if (!stripped.isEmpty() && !stripped.equals(display)) {
+                TEXT_INDEX.put(stripped, info);
+            }
+        }
+        if (!info.author.isEmpty()) {
+            AUTHOR_INDEX.put(info.author, info);
+        }
+        if (!info.authorAlt.isEmpty()) {
+            AUTHOR_INDEX.put(info.authorAlt, info);
+        }
+    }
+
+    private static void removeIndexLocked(MessageInfo info) {
+        if (info == null) {
+            return;
+        }
+        removeTextKeyLocked(info.lastContent, info);
+        removeTextKeyLocked(info.displayContent, info);
+        if (!info.author.isEmpty() && AUTHOR_INDEX.get(info.author) == info) {
+            AUTHOR_INDEX.remove(info.author);
+        }
+        if (!info.authorAlt.isEmpty() && AUTHOR_INDEX.get(info.authorAlt) == info) {
+            AUTHOR_INDEX.remove(info.authorAlt);
+        }
+    }
+
+    private static void removeTextKeyLocked(String content, MessageInfo info) {
+        if (content == null) {
+            return;
+        }
+        String key = content.trim();
+        if (!key.isEmpty() && TEXT_INDEX.get(key) == info) {
+            TEXT_INDEX.remove(key);
+        }
+        String stripped = stripMarkdown(key).trim();
+        if (!stripped.isEmpty() && TEXT_INDEX.get(stripped) == info) {
+            TEXT_INDEX.remove(stripped);
         }
     }
 
@@ -697,14 +1410,37 @@ public final class HakeRNHooks {
         JSONObject author = data.optJSONObject("author");
         if (author != null) {
             String username = author.optString("username", "");
-            if (username.isEmpty()) {
-                username = author.optString("global_name", "");
-            }
             if (!username.isEmpty()) {
                 return username;
             }
+            String global = author.optString("global_name", "");
+            if (!global.isEmpty()) {
+                return global;
+            }
         }
         return "unknown";
+    }
+
+    private static String getAuthorGlobalName(JSONObject data) {
+        JSONObject author = data.optJSONObject("author");
+        if (author != null) {
+            String global = author.optString("global_name", "");
+            if (!global.isEmpty()) {
+                return global;
+            }
+        }
+        return "";
+    }
+
+    private static String getAuthorId(JSONObject data) {
+        JSONObject author = data.optJSONObject("author");
+        if (author != null) {
+            String id = author.optString("id", "");
+            if (!id.isEmpty()) {
+                return id;
+            }
+        }
+        return "";
     }
 
     private static String buildAttachmentSummary(JSONObject data) {
@@ -757,9 +1493,22 @@ public final class HakeRNHooks {
                         id,
                         data.optString("channel_id", ""),
                         getAuthorName(data),
+                        getAuthorGlobalName(data),
+                        getAuthorId(data),
                         newContent,
-                        buildAttachmentSummary(data));
+                        buildAttachmentSummary(data),
+                        data.toString());
+                info.roleColor = resolveRoleColor(data);
                 MESSAGE_CACHE.put(id, info);
+                indexMessageLocked(info);
+                return root.toString();
+            }
+
+            if (info.deleted) {
+                if (!newContent.contains(DELETED_SUFFIX)) {
+                    newContent = newContent + DELETED_SUFFIX;
+                    data.put("content", newContent);
+                }
                 return root.toString();
             }
 
@@ -780,9 +1529,16 @@ public final class HakeRNHooks {
                 } else {
                     display = info.displayContent + "\n" + newContent;
                 }
+                removeIndexLocked(info);
                 info.displayContent = display;
+                info.lastContent = newContent;
+                indexMessageLocked(info);
+            } else {
+                removeIndexLocked(info);
+                info.lastContent = newContent;
+                info.displayContent = newContent;
+                indexMessageLocked(info);
             }
-            info.lastContent = newContent;
         }
 
         if (display != null) {
@@ -791,21 +1547,93 @@ public final class HakeRNHooks {
         return root.toString();
     }
 
+    private static void markDeletedLocked(MessageInfo info, String channelId) {
+        if (info == null) {
+            return;
+        }
+        if (!info.deleted) {
+            removeIndexLocked(info);
+            String base = info.displayContent == null ? "" : info.displayContent;
+            if (!base.contains(DELETED_SUFFIX)) {
+                info.displayContent = base + DELETED_SUFFIX;
+            }
+            info.deleted = true;
+            if ((info.channelId == null || info.channelId.isEmpty())
+                    && channelId != null && !channelId.isEmpty()) {
+                // channelId is final; handled in the synthetic message object below.
+            }
+            indexMessageLocked(info);
+        }
+    }
+
+    private static JSONObject buildDeletedMessageObject(MessageInfo info, String fallbackChannelId) {
+        JSONObject message = null;
+        try {
+            if (info.rawJson != null && !info.rawJson.isEmpty()) {
+                message = new JSONObject(info.rawJson);
+            }
+        } catch (Throwable ignored) {
+        }
+        if (message == null) {
+            message = new JSONObject();
+        }
+        try {
+            message.put("id", info.id);
+            String channel = info.channelId;
+            if ((channel == null || channel.isEmpty()) && fallbackChannelId != null) {
+                channel = fallbackChannelId;
+            }
+            if (channel != null && !channel.isEmpty()) {
+                message.put("channel_id", channel);
+            }
+            message.put("content", info.displayContent);
+            if (message.isNull("author") && !info.author.isEmpty()) {
+                JSONObject author = new JSONObject();
+                author.put("username", info.author);
+                if (!info.authorId.isEmpty()) {
+                    author.put("id", info.authorId);
+                }
+                message.put("author", author);
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "buildDeletedMessageObject failed", e);
+        }
+        return message;
+    }
+
     private static String handleMessageDelete(JSONObject root, JSONObject data) {
         String mode = Prefs.getString(KEY_ANTI_DELETE, "Off");
         boolean block = mode.startsWith("Block Delete");
         String id = data.optString("id", "");
+        String channelId = data.optString("channel_id", "");
+
+        if (block) {
+            MessageInfo info;
+            synchronized (LOCK) {
+                info = MESSAGE_CACHE.get(id);
+                if (info != null) {
+                    if (mode.equalsIgnoreCase("Block Delete + Log")) {
+                        logDeletedMessage(info);
+                    }
+                    markDeletedLocked(info, channelId);
+                }
+            }
+            if (info != null) {
+                try {
+                    root.put("t", "MESSAGE_UPDATE");
+                    root.put("d", buildDeletedMessageObject(info, channelId));
+                    return root.toString();
+                } catch (Throwable e) {
+                    LogUtils.log(TAG, "rewrite deleted message failed", e);
+                }
+            }
+            return null;
+        }
 
         MessageInfo info;
         synchronized (LOCK) {
             info = MESSAGE_CACHE.remove(id);
-        }
-
-        if (block) {
-            if (mode.equalsIgnoreCase("Block Delete + Log") && info != null) {
-                logDeletedMessage(info);
-            }
-            return null;
+            removeIndexLocked(info);
         }
         return root.toString();
     }
@@ -815,6 +1643,8 @@ public final class HakeRNHooks {
         boolean block = mode.startsWith("Block Delete");
         boolean log = mode.equalsIgnoreCase("Block Delete + Log");
         JSONArray ids = data.optJSONArray("ids");
+        String channelId = data.optString("channel_id", "");
+        List<String> syntheticEvents = new ArrayList<String>();
 
         if (ids != null) {
             for (int i = 0; i < ids.length(); i++) {
@@ -824,18 +1654,62 @@ public final class HakeRNHooks {
                 }
                 MessageInfo info;
                 synchronized (LOCK) {
-                    info = MESSAGE_CACHE.remove(id);
+                    if (block) {
+                        info = MESSAGE_CACHE.get(id);
+                    } else {
+                        info = MESSAGE_CACHE.remove(id);
+                        removeIndexLocked(info);
+                    }
+                    if (block && info != null) {
+                        if (log) {
+                            logDeletedMessage(info);
+                        }
+                        markDeletedLocked(info, channelId);
+                    }
                 }
-                if (block && log && info != null) {
-                    logDeletedMessage(info);
+                if (block && info != null) {
+                    try {
+                        JSONObject event = new JSONObject();
+                        event.put("op", 0);
+                        event.put("t", "MESSAGE_UPDATE");
+                        event.put("d", buildDeletedMessageObject(info, channelId));
+                        syntheticEvents.add(event.toString());
+                    } catch (Throwable e) {
+                        LogUtils.log(TAG, "build bulk deleted event failed", e);
+                    }
                 }
             }
         }
 
         if (block) {
+            for (String event : syntheticEvents) {
+                emitGatewayEvent(event);
+            }
             return null;
         }
         return root.toString();
+    }
+
+    private static void emitGatewayEvent(String json) {
+        try {
+            Object context = reactContext;
+            if (context == null) {
+                return;
+            }
+            Class<?> argumentsClass = Class.forName("com.facebook.react.bridge.Arguments");
+            Method createMap = argumentsClass.getMethod("createMap");
+            Object map = createMap.invoke(null);
+            Class<?> writableMapClass = Class.forName("com.facebook.react.bridge.WritableMap");
+            Method putString = writableMapClass.getMethod(
+                    "putString", String.class, String.class);
+            putString.invoke(map, "data", json);
+            Class<?> reactContextClass = Class.forName("com.facebook.react.bridge.ReactContext");
+            Method emit = reactContextClass.getMethod(
+                    "emitDeviceEvent", String.class, Object.class);
+            emit.invoke(context, "websocketMessage", map);
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "emitGatewayEvent failed", e);
+        }
     }
 
     // ---------------------------------------------------------------------------------------
@@ -963,14 +1837,6 @@ public final class HakeRNHooks {
         } catch (Throwable e) {
             LogUtils.log(TAG, "failed to write " + dirName + "/" + fileName, e);
         }
-    }
-
-    private static String modeString(String value) {
-        return value == null ? "" : value;
-    }
-
-    private static String getEditMode(String value) {
-        return value;
     }
 
     private static boolean containsAny(String haystack, String... needles) {

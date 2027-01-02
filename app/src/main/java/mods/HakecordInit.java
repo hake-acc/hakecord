@@ -77,6 +77,12 @@ public final class HakecordInit {
         }
 
         try {
+            HakeRNHooks.refreshConfig();
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "HakeRNHooks config failed", e);
+        }
+
+        try {
             QuickAccessPrefs.reload();
         } catch (Throwable e) {
             LogUtils.log(TAG, "reload quick prefs failed", e);

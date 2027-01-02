@@ -1893,6 +1893,8 @@
     invoke-interface {v1, v0}, Lbr/k;->onPostProcessSpannable(Landroid/text/Spannable;)V
 
     :cond_1d
+    invoke-static {v0}, Lmods/rn/HakeRNHooks;->postProcessSpannable(Landroid/text/Spannable;)V
+
     return-object v0
 
     :cond_1e
@@ -2577,6 +2579,8 @@
     invoke-interface {v1, v2}, Lbr/k;->onPostProcessSpannable(Landroid/text/Spannable;)V
 
     :cond_3a
+    invoke-static {v2}, Lmods/rn/HakeRNHooks;->postProcessSpannable(Landroid/text/Spannable;)V
+
     return-object v2
 .end method
 

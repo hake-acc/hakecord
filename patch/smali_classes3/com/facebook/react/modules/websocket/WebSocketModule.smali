@@ -341,6 +341,8 @@
 
     move-result-object v0
 
+    invoke-static {v0}, Lmods/rn/HakeRNHooks;->captureReactContext(Landroid/content/Context;)V
+
     const-string v1, "getReactApplicationContext(...)"
 
     invoke-static {v0, v1}, Lkotlin/jvm/internal/k;->h(Ljava/lang/Object;Ljava/lang/String;)V
