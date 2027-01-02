@@ -3,17 +3,22 @@ package mods.colorpicker.builder;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.text.InputFilter;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
-import mods.constants.ColorPickerConstants;
 import mods.colorpicker.ColorPickerView;
 import mods.colorpicker.OnColorChangedListener;
 import mods.colorpicker.OnColorSelectedListener;
@@ -21,6 +26,7 @@ import mods.colorpicker.Utils;
 import mods.colorpicker.renderer.ColorWheelRenderer;
 import mods.colorpicker.slider.AlphaSlider;
 import mods.colorpicker.slider.LightnessSlider;
+import mods.constants.ColorPickerConstants;
 
 public class ColorPickerDialogBuilder {
 	private AlertDialog.Builder builder;
@@ -46,8 +52,9 @@ public class ColorPickerDialogBuilder {
 	}
 
 	private ColorPickerDialogBuilder(Context context, int theme) {
-		defaultMargin = 24;
-		defaultMarginTop = 20;
+		float density = context.getResources().getDisplayMetrics().density;
+		defaultMargin = Math.round(16 * density);
+		defaultMarginTop = Math.round(14 * density);
 
 		// Use the platform dialog theme: BlueSettingsActivity uses a platform Material theme,
 		// not an AppCompat theme, so AppCompat dialogs can fail to inflate there.
@@ -56,7 +63,8 @@ public class ColorPickerDialogBuilder {
 		pickerContainer = new LinearLayout(context);
 		pickerContainer.setOrientation(LinearLayout.VERTICAL);
 		pickerContainer.setGravity(Gravity.CENTER_HORIZONTAL);
-		pickerContainer.setPadding(defaultMargin, defaultMarginTop, defaultMargin, 0);
+		pickerContainer.setBackgroundColor(Color.TRANSPARENT);
+		pickerContainer.setPadding(defaultMargin, defaultMarginTop, defaultMargin, Math.round(6 * density));
 
 		LinearLayout.LayoutParams layoutParamsForColorPickerView = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0);
 		layoutParamsForColorPickerView.weight = 1;
@@ -208,12 +216,14 @@ public class ColorPickerDialogBuilder {
 	}
 
 	public AlertDialog build() {
-		Context context = builder.getContext();
+		final Context context = builder.getContext();
+		final float density = context.getResources().getDisplayMetrics().density;
 		colorPickerView.setInitialColors(initialColor, getStartOffset(initialColor));
 		colorPickerView.setShowBorder(isBorderEnabled);
 
 		if (isLightnessSliderEnabled) {
-			LinearLayout.LayoutParams layoutParamsForLightnessBar = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 36);
+			LinearLayout.LayoutParams layoutParamsForLightnessBar = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, Math.round(36 * density));
 			lightnessSlider = new LightnessSlider(context);
 			lightnessSlider.setLayoutParams(layoutParamsForLightnessBar);
 			pickerContainer.addView(lightnessSlider);
@@ -222,7 +232,8 @@ public class ColorPickerDialogBuilder {
 			lightnessSlider.setShowBorder(isBorderEnabled);
 		}
 		if (isAlphaSliderEnabled) {
-			LinearLayout.LayoutParams layoutParamsForAlphaBar = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 36);
+			LinearLayout.LayoutParams layoutParamsForAlphaBar = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT, Math.round(36 * density));
 			alphaSlider = new AlphaSlider(context);
 			alphaSlider.setLayoutParams(layoutParamsForAlphaBar);
 			pickerContainer.addView(alphaSlider);
@@ -231,19 +242,36 @@ public class ColorPickerDialogBuilder {
 			alphaSlider.setShowBorder(isBorderEnabled);
 		}
 		if (isColorEditEnabled) {
-			LinearLayout.LayoutParams layoutParamsForColorEdit = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			LinearLayout.LayoutParams layoutParamsForColorEdit = new LinearLayout.LayoutParams(
+					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+			layoutParamsForColorEdit.topMargin = Math.round(8 * density);
 
 			colorEdit = (EditText) View.inflate(context, ColorPickerConstants.LAYOUT_COLOR_EDIT, null);
-			colorEdit.setFilters(new InputFilter[]{new InputFilter.AllCaps()});
 			colorEdit.setSingleLine();
 			colorEdit.setVisibility(View.GONE);
+			colorEdit.setTextColor(0xfff1f5fb);
+			colorEdit.setHintTextColor(0xff9fb6d4);
+			colorEdit.setBackgroundColor(0xff0b1627);
+			if (Build.VERSION.SDK_INT >= 21) {
+				colorEdit.setBackgroundTintList(ColorStateList.valueOf(0xff6bb8ff));
+			}
+			colorEdit.setPadding(
+					Math.round(12 * density),
+					Math.round(8 * density),
+					Math.round(12 * density),
+					Math.round(8 * density)
+			);
 
 			// limit number of characters to hexColors
 			int maxLength = isAlphaSliderEnabled ? 9 : 7;
-			colorEdit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(maxLength)});
+			colorEdit.setFilters(new InputFilter[]{
+					new InputFilter.AllCaps(),
+					new InputFilter.LengthFilter(maxLength)
+			});
 
 			pickerContainer.addView(colorEdit, layoutParamsForColorEdit);
 
+			colorPickerView.setColorEditTextColor(0xfff1f5fb);
 			colorEdit.setText(Utils.getHexString(getStartColor(initialColor), isAlphaSliderEnabled));
 			colorPickerView.setColorEdit(colorEdit);
 		}
@@ -269,7 +297,37 @@ public class ColorPickerDialogBuilder {
 			colorPickerView.setColorPreview(colorPreview, getStartOffset(initialColor));
 		}
 
-		return builder.create();
+		final AlertDialog dialog = builder.create();
+		dialog.setOnShowListener(d -> {
+			Window window = dialog.getWindow();
+			if (window != null) {
+				GradientDrawable bg = new GradientDrawable();
+				bg.setColor(0xff101e34);
+				bg.setCornerRadius(16f * density);
+				bg.setStroke(Math.max(1, Math.round(density)), 0x4d6bb8ff);
+				window.setBackgroundDrawable(bg);
+			}
+			int titleId = context.getResources().getIdentifier("alertTitle", "id", "android");
+			if (titleId != 0) {
+				View titleView = dialog.findViewById(titleId);
+				if (titleView instanceof TextView) {
+					((TextView) titleView).setTextColor(0xfff1f5fb);
+				}
+			}
+			Button positive = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+			if (positive != null) {
+				positive.setTextColor(0xff6bb8ff);
+			}
+			Button negative = dialog.getButton(DialogInterface.BUTTON_NEGATIVE);
+			if (negative != null) {
+				negative.setTextColor(0xff9fb6d4);
+			}
+			Button neutral = dialog.getButton(DialogInterface.BUTTON_NEUTRAL);
+			if (neutral != null) {
+				neutral.setTextColor(0xff9fb6d4);
+			}
+		});
+		return dialog;
 	}
 
 	private Integer getStartOffset(Integer[] colors) {

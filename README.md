@@ -18,7 +18,7 @@ If you are inspired by, or end up copying or using any of the works contained he
 Visit this repository to set everything up.
 
 # Verifying Downloads
-Hakecord release APKs are signed with the Hakecord release key using the v1, v2, and v3 schemes.
+Hakecord release APKs are signed with the Hakecord release key using the v2 and v3 schemes.
 
 To verify that the APK was signed by the Hakecord key and not tampered with, get [apksigner](https://developer.android.com/tools/apksigner) (version 0.9 or newer) and use the following command:
 

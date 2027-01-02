@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ImageView xmlns:android="http://schemas.android.com/apk/res/android"
-	xmlns:tools="http://schemas.android.com/tools"
-	android:id="@android:id/icon1"
-	android:layout_width="32dp"
-	android:layout_height="32dp"
-	tools:ignore="ContentDescription" />
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/icon1"
+    android:layout_width="32.0dip"
+    android:layout_height="32.0dip"
+    android:padding="2.0dip"
+    android:scaleType="fitCenter"
+    tools:ignore="ContentDescription" />

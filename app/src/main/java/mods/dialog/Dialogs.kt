@@ -18,16 +18,21 @@ import mods.view.dp
 object Dialogs {
     private val TAG = Dialogs::class.java.getSimpleName()
 
+    private fun resolveDialogIcon(context: Context): Int {
+        val id = context.resources.getIdentifier("hake_gear_icon", "drawable", context.packageName)
+        return if (id != 0) id else R.drawable.bluecord_logo_big
+    }
+
     @JvmStatic
     fun newBuilder(context: Context): SafeDialogBuilder {
         return SafeDialogBuilder(context, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-            .setIcon(R.drawable.bluecord_logo_big)
+            .setIcon(resolveDialogIcon(context))
     }
 
     @JvmStatic
     fun newSafeBuilder(context: Context): SafeDialogBuilder {
         return SafeDialogBuilder(context)
-            .setIcon(R.drawable.bluecord_logo_big)
+            .setIcon(resolveDialogIcon(context))
     }
 
     @JvmStatic

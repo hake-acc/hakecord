@@ -5,15 +5,23 @@ import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.Outline;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.Build;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 
 import mods.activity.BlueSettingsActivity;
@@ -124,30 +132,72 @@ public final class HakecordInit {
             return;
         }
 
+        final int size = dp(activity, 44);
         View old = decor.findViewWithTag(FLOATING_BUTTON_TAG);
         if (old != null) {
+            int[] clamped = clampToSafeBounds(decor, old.getX(), old.getY(),
+                    old.getWidth() > 0 ? old.getWidth() : size);
+            old.setX(clamped[0]);
+            old.setY(clamped[1]);
+            old.setVisibility(View.VISIBLE);
+            old.setAlpha(0.96f);
+            old.bringToFront();
             return;
         }
 
-        final int size = dp(activity, 40);
         final HakeGearButton button = new HakeGearButton(activity, size);
         button.setTag(FLOATING_BUTTON_TAG);
         button.setContentDescription("Hakecord settings");
-        button.setAlpha(0.94f);
-        button.setElevation(dp(activity, 3));
+        button.setVisibility(View.VISIBLE);
+        button.setAlpha(0.96f);
+        button.setElevation(dp(activity, 4));
 
         final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.START);
 
-        onLayout(activity, decor, () -> {
-            int maxX = Math.max(0, decor.getWidth() - size);
-            int maxY = Math.max(0, decor.getHeight() - size);
+        final Runnable applyInitialBounds = () -> {
             SharedPreferences pos = Prefs.getByName(POSITION_PREFS);
-            int x = pos.getInt("x", Math.max(0, maxX - dp(activity, 10)));
-            int y = pos.getInt("y", dp(activity, 72));
-            x = Math.min(maxX, Math.max(0, x));
-            y = Math.min(maxY, Math.max(0, y));
-            button.setX(x);
-            button.setY(y);
+            int decorW = decor.getWidth();
+            if (decorW <= 0) {
+                decorW = activity.getResources().getDisplayMetrics().widthPixels;
+            }
+            int defaultX = Math.max(0, decorW - size - dp(activity, 12));
+            int defaultY = dp(activity, 72);
+            int x = pos.getInt("x", defaultX);
+            int y = pos.getInt("y", defaultY);
+            int[] clamped = clampToSafeBounds(decor, x, y, size);
+            button.setX(clamped[0]);
+            button.setY(clamped[1]);
+            button.setVisibility(View.VISIBLE);
+            button.setAlpha(0.96f);
+            button.bringToFront();
+        };
+
+        onLayout(decor, applyInitialBounds);
+
+        if (Build.VERSION.SDK_INT >= 21) {
+            button.setOnApplyWindowInsetsListener((v, insets) -> {
+                button.post(() -> {
+                    if (button.isAttachedToWindow()) {
+                        int btnSize = button.getWidth() > 0 ? button.getWidth() : size;
+                        int[] clamped = clampToSafeBounds(decor, button.getX(), button.getY(), btnSize);
+                        button.setX(clamped[0]);
+                        button.setY(clamped[1]);
+                    }
+                });
+                return v.onApplyWindowInsets(insets);
+            });
+            button.requestApplyInsets();
+        }
+
+        decor.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left > 0 && bottom - top > 0 && button.isAttachedToWindow()) {
+                int[] clamped = clampToSafeBounds(decor, button.getX(), button.getY(),
+                        button.getWidth() > 0 ? button.getWidth() : size);
+                if (Math.round(button.getX()) != clamped[0] || Math.round(button.getY()) != clamped[1]) {
+                    button.setX(clamped[0]);
+                    button.setY(clamped[1]);
+                }
+            }
         });
 
         final int touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
@@ -184,10 +234,10 @@ public final class HakecordInit {
                             moved = true;
                         }
                         if (moved) {
-                            int maxX = Math.max(0, decor.getWidth() - v.getWidth());
-                            int maxY = Math.max(0, decor.getHeight() - v.getHeight());
-                            v.setX(Math.min(maxX, Math.max(0, startX + dx)));
-                            v.setY(Math.min(maxY, Math.max(0, startY + dy)));
+                            int btnSize = v.getWidth() > 0 ? v.getWidth() : size;
+                            int[] clamped = clampToSafeBounds(decor, startX + dx, startY + dy, btnSize);
+                            v.setX(clamped[0]);
+                            v.setY(clamped[1]);
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
@@ -195,9 +245,13 @@ public final class HakecordInit {
                         if (!moved) {
                             v.performClick();
                         } else {
+                            int btnSize = v.getWidth() > 0 ? v.getWidth() : size;
+                            int[] clamped = clampToSafeBounds(decor, v.getX(), v.getY(), btnSize);
+                            v.setX(clamped[0]);
+                            v.setY(clamped[1]);
                             SharedPreferences.Editor editor = Prefs.getByName(POSITION_PREFS).edit();
-                            editor.putInt("x", Math.round(v.getX()));
-                            editor.putInt("y", Math.round(v.getY()));
+                            editor.putInt("x", clamped[0]);
+                            editor.putInt("y", clamped[1]);
                             editor.apply();
                         }
                         return true;
@@ -208,9 +262,80 @@ public final class HakecordInit {
         });
 
         decor.addView(button, lp);
+        button.setVisibility(View.VISIBLE);
+        button.setAlpha(0.96f);
+        button.bringToFront();
     }
 
-    private static void onLayout(final Activity activity, final View decor, final Runnable action) {
+    private static int[] clampToSafeBounds(View decor, float x, float y, int size) {
+        Context context = decor.getContext();
+        DisplayMetrics dm = context.getResources().getDisplayMetrics();
+        int width = decor.getWidth() > 0 ? decor.getWidth() : dm.widthPixels;
+        int height = decor.getHeight() > 0 ? decor.getHeight() : dm.heightPixels;
+
+        int insetLeft = 0;
+        int insetTop = 0;
+        int insetRight = 0;
+        int insetBottom = 0;
+
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsets wi = decor.getRootWindowInsets();
+            if (wi != null) {
+                Insets insets = wi.getInsets(
+                        WindowInsets.Type.systemBars()
+                                | WindowInsets.Type.displayCutout()
+                                | WindowInsets.Type.ime()
+                );
+                insetLeft = insets.left;
+                insetTop = insets.top;
+                insetRight = insets.right;
+                insetBottom = insets.bottom;
+            }
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            WindowInsets wi = decor.getRootWindowInsets();
+            if (wi != null) {
+                insetLeft = wi.getSystemWindowInsetLeft();
+                insetTop = wi.getSystemWindowInsetTop();
+                insetRight = wi.getSystemWindowInsetRight();
+                insetBottom = wi.getSystemWindowInsetBottom();
+            }
+            Rect visible = new Rect();
+            decor.getWindowVisibleDisplayFrame(visible);
+            if (visible.width() > 0 && visible.height() > 0) {
+                insetLeft = Math.max(insetLeft, visible.left);
+                insetTop = Math.max(insetTop, visible.top);
+                insetRight = Math.max(insetRight, Math.max(0, width - visible.right));
+                insetBottom = Math.max(insetBottom, Math.max(0, height - visible.bottom));
+            }
+        } else {
+            Rect visible = new Rect();
+            decor.getWindowVisibleDisplayFrame(visible);
+            if (visible.width() > 0 && visible.height() > 0) {
+                insetLeft = Math.max(0, visible.left);
+                insetTop = Math.max(0, visible.top);
+                insetRight = Math.max(0, width - visible.right);
+                insetBottom = Math.max(0, height - visible.bottom);
+            }
+            if (insetTop == 0) {
+                int statusId = context.getResources().getIdentifier("status_bar_height", "dimen", "android");
+                if (statusId != 0) {
+                    insetTop = context.getResources().getDimensionPixelSize(statusId);
+                }
+            }
+        }
+
+        int margin = dp(context, 8);
+        int minX = insetLeft + margin;
+        int maxX = Math.max(minX, width - insetRight - margin - size);
+        int minY = insetTop + margin;
+        int maxY = Math.max(minY, height - insetBottom - margin - size);
+
+        int clampedX = Math.round(Math.min(maxX, Math.max(minX, x)));
+        int clampedY = Math.round(Math.min(maxY, Math.max(minY, y)));
+        return new int[]{clampedX, clampedY};
+    }
+
+    private static void onLayout(final View decor, final Runnable action) {
         if (decor.getWidth() > 0 && decor.getHeight() > 0) {
             action.run();
             return;
@@ -232,26 +357,66 @@ public final class HakecordInit {
     }
 
     /**
-     * Discord-style circular icon button with a gear glyph. It is deliberately small and
-     * surface-colored so it reads like an integrated header action rather than a labeled
-     * floating bubble.
+     * Circular dark translucent floating button rendering hake_gear_icon (with Canvas vector gear fallback).
      */
     private static final class HakeGearButton extends View {
+        private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Paint haloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint gearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final float scale;
+        private final Bitmap iconBitmap;
+        private final float borderWidth;
 
         HakeGearButton(Context context, int size) {
             super(context);
-            scale = size;
+            float density = context.getResources().getDisplayMetrics().density;
+            borderWidth = 1.5f * density;
+
+            bgPaint.setStyle(Paint.Style.FILL);
+            bgPaint.setColor(0xd90f1b2e);
+
+            borderPaint.setStyle(Paint.Style.STROKE);
+            borderPaint.setColor(0x806bb8ff);
+            borderPaint.setStrokeWidth(borderWidth);
+
             haloPaint.setStyle(Paint.Style.STROKE);
-            haloPaint.setColor(0x991e1f22);
+            haloPaint.setColor(0x990b1627);
             haloPaint.setStrokeCap(Paint.Cap.ROUND);
-            haloPaint.setStrokeWidth(Math.max(2f, size * 0.115f));
+            haloPaint.setStrokeWidth(Math.max(2f, size * 0.11f));
+
             gearPaint.setStyle(Paint.Style.STROKE);
-            gearPaint.setColor(0xffdbdee1);
+            gearPaint.setColor(0xff6bb8ff);
             gearPaint.setStrokeCap(Paint.Cap.ROUND);
-            gearPaint.setStrokeWidth(Math.max(1.5f, size * 0.07f));
+            gearPaint.setStrokeWidth(Math.max(1.8f, size * 0.07f));
+
+            Bitmap loaded = null;
+            try {
+                int resId = context.getResources().getIdentifier(
+                        "hake_gear_icon", "drawable", context.getPackageName());
+                if (resId != 0) {
+                    Bitmap raw = BitmapFactory.decodeResource(context.getResources(), resId);
+                    if (raw != null) {
+                        int iconSize = Math.max(1, Math.round(size * 0.68f));
+                        loaded = Bitmap.createScaledBitmap(raw, iconSize, iconSize, true);
+                        if (loaded != raw) {
+                            raw.recycle();
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            iconBitmap = loaded;
+
+            if (Build.VERSION.SDK_INT >= 21) {
+                setOutlineProvider(new ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, Outline outline) {
+                        outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                    }
+                });
+                setClipToOutline(true);
+            }
         }
 
         @Override
@@ -262,14 +427,24 @@ public final class HakecordInit {
             float cx = w / 2f;
             float cy = h / 2f;
             float radius = Math.min(w, h) / 2f;
-            drawGear(canvas, cx, cy, radius, haloPaint);
-            drawGear(canvas, cx, cy, radius, gearPaint);
+
+            canvas.drawCircle(cx, cy, Math.max(0f, radius - borderWidth * 0.5f), bgPaint);
+            canvas.drawCircle(cx, cy, Math.max(0f, radius - borderWidth * 0.5f), borderPaint);
+
+            if (iconBitmap != null && !iconBitmap.isRecycled()) {
+                float left = (w - iconBitmap.getWidth()) / 2f;
+                float top = (h - iconBitmap.getHeight()) / 2f;
+                canvas.drawBitmap(iconBitmap, left, top, bitmapPaint);
+            } else {
+                drawGear(canvas, cx, cy, radius, haloPaint);
+                drawGear(canvas, cx, cy, radius, gearPaint);
+            }
         }
 
         private static void drawGear(Canvas canvas, float cx, float cy, float radius, Paint paint) {
-            float ring = radius * 0.34f;
-            float toothInner = radius * 0.45f;
-            float toothOuter = radius * 0.63f;
+            float ring = radius * 0.30f;
+            float toothInner = radius * 0.40f;
+            float toothOuter = radius * 0.56f;
             canvas.drawCircle(cx, cy, ring, paint);
             for (int i = 0; i < 8; i++) {
                 canvas.save();

@@ -4,10 +4,15 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.LinearLayout;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 import androidx.fragment.app.Fragment;
 
@@ -27,9 +32,8 @@ import mods.utils.LogUtils;
 import mods.utils.StoragePermissionUtils;
 import mods.utils.ThreadUtils;
 import mods.utils.ToastUtil;
-import mods.view.Colors;
 
-@SuppressWarnings("unused")
+@SuppressWarnings({"unused", "deprecation"})
 public class BlueSettingsActivity extends Activity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     public static final int CODE_REQUEST_CROP = 6000;
@@ -41,10 +45,13 @@ public class BlueSettingsActivity extends Activity implements SharedPreferences.
     public static final int REQUEST_CODE_PICK_FONT_FILE = 7702;
     public static final String EXTRA_PREF_KEY = "pref";
 
+    private static final String STATE_CONTAINER_ID = "hake_settings_container_id";
+
     private static boolean needsActivityRefresh;
     public static boolean needsFragmentRefresh;
 
     private boolean needsRestart = false;
+    private int fragmentContainerId = View.NO_ID;
 
     @SuppressLint("ResourceType")
     public static void init(final Fragment fragment) {
@@ -69,23 +76,80 @@ public class BlueSettingsActivity extends Activity implements SharedPreferences.
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (fragmentContainerId != View.NO_ID) {
+            outState.putInt(STATE_CONTAINER_ID, fragmentContainerId);
+        }
+    }
+
+    @Override
     protected void onCreate(Bundle bundle) {
         setTheme(AntiDiscordRebrand.isEnabled() ? com.bluecord.R.style.PrefsTheme_NoRebrand : com.bluecord.R.style.PrefsTheme);
         super.onCreate(bundle);
 
+        Window window = getWindow();
+        if (window != null && Build.VERSION.SDK_INT >= 21) {
+            window.getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            );
+            window.setStatusBarColor(Color.TRANSPARENT);
+            window.setNavigationBarColor(Color.TRANSPARENT);
+        }
+
         Prefs.getPreferences().registerOnSharedPreferenceChangeListener(this);
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setBackgroundColor(Colors.getThemeBackground());
-        setContentView(layout);
+        if (bundle != null) {
+            fragmentContainerId = bundle.getInt(STATE_CONTAINER_ID, View.NO_ID);
+        }
+        if (fragmentContainerId == View.NO_ID) {
+            fragmentContainerId = View.generateViewId();
+        }
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xff09111e);
+
+        ImageView backdrop = new ImageView(this);
+        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        int bgResId = getResources().getIdentifier("hake_background", "drawable", getPackageName());
+        if (bgResId != 0) {
+            backdrop.setImageResource(bgResId);
+        }
+        root.addView(backdrop, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        View scrim = new View(this);
+        scrim.setBackgroundColor(0xc809111e);
+        root.addView(scrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        FrameLayout fragmentContainer = new FrameLayout(this);
+        fragmentContainer.setId(fragmentContainerId);
+        fragmentContainer.setBackgroundColor(Color.TRANSPARENT);
+        root.addView(fragmentContainer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        setContentView(root);
 
         needsActivityRefresh = false;
         needsFragmentRefresh = false;
 
         try {
-            BlueSettingsFragment fragment = new BlueSettingsFragment();
-            fragment.setArguments(getIntent().getExtras());
-            getFragmentManager().beginTransaction().replace(android.R.id.content, fragment, BlueSettingsFragment.FRAGMENT_TAG).commitNow();
+            if (getFragmentManager().findFragmentById(fragmentContainerId) == null) {
+                BlueSettingsFragment fragment = new BlueSettingsFragment();
+                fragment.setArguments(getIntent().getExtras());
+                getFragmentManager().beginTransaction()
+                        .replace(fragmentContainerId, fragment, BlueSettingsFragment.FRAGMENT_TAG)
+                        .commitNow();
+            }
         } catch (Throwable t) {
             LogUtils.log("BlueSettingsActivity", "failed to show settings", t);
             android.widget.TextView error = new android.widget.TextView(this);
@@ -140,6 +204,15 @@ public class BlueSettingsActivity extends Activity implements SharedPreferences.
     public void onBackPressed() {
         super.onBackPressed();
         finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            Prefs.getPreferences().unregisterOnSharedPreferenceChangeListener(this);
+        } catch (Throwable ignored) {
+        }
+        super.onDestroy();
     }
 
     @Override

@@ -17,24 +17,29 @@ public class Tab extends Preference {
 
     public Tab(Context context, AttributeSet attrs) {
         super(context, attrs);
-        setLayoutResource(com.bluecord.R.layout.blue_preference_layout_tab);
+        setLayoutResource(R.layout.blue_preference_layout_tab);
 
-        switch (attrs.getAttributeValue("http://schemas.android.com/apk/res/android", "title")) {
+        String title = attrs.getAttributeValue("http://schemas.android.com/apk/res/android", "title");
+        if (title == null) {
+            title = "";
+        }
+
+        switch (title) {
             case "Update + Developer Info":
                 this.prefXml = R.xml.prefs_info;
-                this.prefIcon = R.drawable.bluecord_logo_big;
+                this.prefIcon = resolveIcon(context, "hake_tab_info", R.drawable.ic_settings_white_a60_24dp);
                 break;
             case "Chat":
                 this.prefXml = R.xml.prefs_chat;
-                this.prefIcon = R.drawable.ic_text_channel_white_24dp;
+                this.prefIcon = resolveIcon(context, "hake_tab_chat", R.drawable.ic_text_channel_white_24dp);
                 break;
             case "Theme":
                 this.prefXml = R.xml.prefs_theme;
-                this.prefIcon = R.drawable.ic_theme_24dp;
+                this.prefIcon = resolveIcon(context, "hake_tab_theme", R.drawable.ic_theme_24dp);
                 break;
             case "Proxy Configurations":
                 this.prefXml = R.xml.prefs_proxy;
-                this.prefIcon = R.drawable.ic_voice_quality_unknown;
+                this.prefIcon = resolveIcon(context, "hake_tab_proxy", R.drawable.ic_voice_quality_unknown);
                 break;
             default:
                 throw new IllegalArgumentException("unknown tab title in prefs_base.xml");
@@ -50,11 +55,18 @@ public class Tab extends Preference {
         });
     }
 
+    private static int resolveIcon(Context context, String name, int fallback) {
+        int id = context.getResources().getIdentifier(name, "drawable", context.getPackageName());
+        return id != 0 ? id : fallback;
+    }
+
     @Override
     protected void onBindView(View view) {
         super.onBindView(view);
         ImageView iv = view.findViewById(android.R.id.icon1);
-        iv.setImageResource(prefIcon);
-        iv.setVisibility(View.VISIBLE);
+        if (iv != null) {
+            iv.setImageResource(prefIcon);
+            iv.setVisibility(View.VISIBLE);
+        }
     }
 }

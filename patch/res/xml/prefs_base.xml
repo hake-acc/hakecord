@@ -8,5 +8,5 @@
     <mods.preference.AccountSwitcher android:title="Account Switcher" android:key="a" android:summary="Quickly switch between multiple accounts" />
 	<SwitchPreference android:title="Revert Blurple Color" android:key="remove.discord.rebrand.v2" android:summary="If enabled, Hakecord will use the old Discord colors before the rebrand\n\n*Restart required*" android:defaultValue="false" />
 	<SwitchPreference android:title="Save Settings" android:key="persist.prefs" android:summary="If enabled, all settings changed here and throughout Discord will save on log out" android:defaultValue="true" />
-    <mods.preference.EmptyPreference android:title="Hakecord made with love by Blue\nhttps://github.com/hake-acc/hakecord" />
+    <mods.preference.EmptyPreference android:title="Hakecord · Discord 359.24\nhttps://github.com/hake-acc/hakecord" />
 </PreferenceScreen>

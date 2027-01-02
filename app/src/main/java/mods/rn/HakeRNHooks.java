@@ -6,7 +6,9 @@ import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
@@ -20,6 +22,7 @@ import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.MetricAffectingSpan;
 import android.text.style.UpdateAppearance;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewParent;
@@ -68,6 +71,8 @@ import mods.utils.LogUtils;
 @SuppressWarnings("unused")
 public final class HakeRNHooks {
 
+    public static final String BUILTIN_HAKE_BG = "builtin:hake_background";
+
     private static final String TAG = HakeRNHooks.class.getSimpleName();
 
     private static final String KEY_EMOTE_MODE = PreferenceKeys.EMOTE_MODE;
@@ -76,6 +81,7 @@ public final class HakeRNHooks {
     private static final String KEY_STICKER_SPOOF = PreferenceKeys.STICKER_SPOOF;
     private static final String KEY_CDN = "https://cdn.discordapp.com";
     private static final String DELETED_SUFFIX = " (DELETED)";
+    private static final int TAG_ORIG_TEXT_COLOR = 0x48414b45;
 
     private static final int MAX_CACHE = 2500;
     private static final int MAX_INDEX = 6000;
@@ -153,6 +159,7 @@ public final class HakeRNHooks {
     private static volatile boolean removeGiftButton = false;
     private static volatile boolean removeCallButtons = false;
     private static volatile boolean removeInviteButton = false;
+    private static volatile boolean hideReactionDelete = false;
 
     // Discord 359 dark theme surface colors. Only neutral surfaces are remapped so
     // buttons, badges and accent colors keep their original appearance.
@@ -197,6 +204,7 @@ public final class HakeRNHooks {
             removeGiftButton = Prefs.getBoolean(PreferenceKeys.REMOVE_GIFT_BUTTON, false);
             removeCallButtons = Prefs.getBoolean(PreferenceKeys.HIDE_CALL_BUTTONS, false);
             removeInviteButton = Prefs.getBoolean(PreferenceKeys.HIDE_INVITE_BUTTON, false);
+            hideReactionDelete = Prefs.getBoolean(PreferenceKeys.HIDE_REACTION_DELETE, false);
         } catch (Throwable e) {
             LogUtils.log(TAG, "refreshConfig failed", e);
         }
@@ -238,6 +246,14 @@ public final class HakeRNHooks {
         HakeTextColorSpan(int color) {
             super(color);
         }
+
+        @Override
+        public void updateDrawState(TextPaint paint) {
+            if (paint != null) {
+                paint.setShader(null);
+            }
+            super.updateDrawState(paint);
+        }
     }
 
     private static final class HakeFontSpan extends MetricAffectingSpan {
@@ -273,7 +289,11 @@ public final class HakeRNHooks {
             implements UpdateAppearance {
         @Override
         public void updateDrawState(TextPaint paint) {
+            if (paint == null) {
+                return;
+            }
             try {
+                paint.setShader(null);
                 paint.setColor(currentRainbowColor());
             } catch (Throwable ignored) {
             }
@@ -323,8 +343,9 @@ public final class HakeRNHooks {
             // Cheap pre-filter so high frequency events don't pay for JSON parsing.
             if (!containsAny(json,
                     "\"MESSAGE_CREATE\"", "\"MESSAGE_UPDATE\"", "\"MESSAGE_DELETE\"",
-                    "\"MESSAGE_DELETE_BULK\"", "\"READY\"", "\"USER_UPDATE\"",
-                    "\"CURRENT_USER_UPDATE\"", "\"GUILD_CREATE\"", "\"premium_type\"")) {
+                    "\"MESSAGE_DELETE_BULK\"", "\"MESSAGE_REACTION_REMOVE\"", "\"READY\"",
+                    "\"USER_UPDATE\"", "\"CURRENT_USER_UPDATE\"", "\"GUILD_CREATE\"",
+                    "\"premium_type\"")) {
                 return json;
             }
 
@@ -356,6 +377,14 @@ public final class HakeRNHooks {
                     return handleMessageDelete(root, data);
                 case "MESSAGE_DELETE_BULK":
                     return handleMessageDeleteBulk(root, data);
+                case "MESSAGE_REACTION_REMOVE":
+                    if (hideReactionDelete) {
+                        String userId = data.optString("user_id", "");
+                        if (!userId.isEmpty() && !userId.equals(selfUserId)) {
+                            return null;
+                        }
+                    }
+                    return json;
                 default:
                     return json;
             }
@@ -363,6 +392,35 @@ public final class HakeRNHooks {
             LogUtils.log(TAG, "processGateway failed", e);
             return json;
         }
+    }
+
+    private static String extractUrlPath(String url) {
+        if (url == null || url.isEmpty()) {
+            return "";
+        }
+        int end = url.length();
+        int q = url.indexOf('?');
+        if (q >= 0 && q < end) {
+            end = q;
+        }
+        int hash = url.indexOf('#');
+        if (hash >= 0 && hash < end) {
+            end = hash;
+        }
+        String path = url.substring(0, end);
+        while (path.length() > 1 && path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        return path;
+    }
+
+    private static boolean isSelfUserEndpoint(String url) {
+        String path = extractUrlPath(url);
+        if (path.endsWith("/users/@me") || path.endsWith("/users/@me/profile")) {
+            return true;
+        }
+        String self = selfUserId;
+        return self != null && !self.isEmpty() && path.endsWith("/users/" + self + "/profile");
     }
 
     /**
@@ -374,10 +432,9 @@ public final class HakeRNHooks {
             if (url == null) {
                 return;
             }
-            if (!((url.contains("/channels/") && url.contains("/messages"))
-                    || url.contains("/users/@me")
-                    || (selfUserId != null && !selfUserId.isEmpty()
-                        && url.contains("/users/" + selfUserId)))) {
+            String path = extractUrlPath(url);
+            boolean isMessages = path.contains("/channels/") && path.contains("/messages");
+            if (!isMessages && !isSelfUserEndpoint(url)) {
                 return;
             }
             synchronized (REQUEST_URLS) {
@@ -410,15 +467,10 @@ public final class HakeRNHooks {
             if (url == null) {
                 return data;
             }
-            if (url.contains("/users/@me") && !url.contains("/guilds")) {
+            if (isSelfUserEndpoint(url)) {
                 return spoofUserResponse(data);
             }
-            if (selfUserId != null && !selfUserId.isEmpty()
-                    && url.contains("/users/" + selfUserId)
-                    && url.contains("/profile")) {
-                return spoofUserResponse(data);
-            }
-            if (!url.contains("/messages")) {
+            if (!extractUrlPath(url).contains("/messages")) {
                 return data;
             }
             String trimmed = data.trim();
@@ -453,28 +505,43 @@ public final class HakeRNHooks {
                 return data;
             }
             JSONObject obj = new JSONObject(trimmed);
-            JSONObject user = obj.has("user") ? obj.optJSONObject("user") : obj;
-            boolean changed = false;
-            if (user != null) {
+            JSONObject wrapperUser = obj.optJSONObject("user");
+            boolean hasWrapper = wrapperUser != null;
+            JSONObject user = hasWrapper ? wrapperUser : obj;
+            boolean hasUserIdentity = user != null
+                    && (hasWrapper || user.has("username") || user.has("discriminator"));
+            if (!hasUserIdentity && !obj.has("perks") && !obj.has("premium_type")) {
+                return data;
+            }
+            if (user != null && hasUserIdentity) {
                 String id = user.optString("id", "");
-                if (!id.isEmpty() && (user == obj || id.equals(selfUserId))) {
-                    if (user == obj) {
-                        selfUserId = id;
-                    }
-                    int premium = user.optInt("premium_type", actualPremiumType);
-                    actualPremiumType = premium;
+                if (!id.isEmpty() && (!hasWrapper || selfUserId.isEmpty() || id.equals(selfUserId))) {
+                    selfUserId = id;
                 }
-                if (shouldSpoofPremium() && actualPremiumType != 2) {
-                    if (spoofPremiumAndPerks(user)) {
-                        changed = true;
-                    }
+                if (user.has("premium_type")) {
+                    actualPremiumType = !user.isNull("premium_type")
+                            ? user.optInt("premium_type", actualPremiumType)
+                            : 0;
+                }
+            } else if (obj.has("premium_type")) {
+                actualPremiumType = !obj.isNull("premium_type")
+                        ? obj.optInt("premium_type", actualPremiumType)
+                        : 0;
+            }
+
+            boolean changed = false;
+            StringBuilder diag = new StringBuilder();
+            if (shouldSpoofPremium() && actualPremiumType != 2) {
+                if (user != null && (hasUserIdentity || user.has("perks") || user.has("premium_type"))) {
+                    changed |= spoofPremiumAndPerks(user, diag);
+                }
+                if (user != obj && (obj.has("perks") || obj.has("premium_type"))) {
+                    changed |= spoofPremiumAndPerks(obj, diag.length() == 0 ? diag : null);
                 }
             }
-            if (user != obj && shouldSpoofPremium() && actualPremiumType != 2) {
-                if (spoofPremiumAndPerks(obj)) {
-                    changed = true;
-                }
-            }
+            LogUtils.log(TAG, "spoofUserResponse actualPremiumType=" + actualPremiumType
+                    + (diag.length() > 0 ? " " + diag : " perks=untouched")
+                    + " changed=" + changed);
             return changed ? obj.toString() : data;
         } catch (Throwable e) {
             LogUtils.log(TAG, "spoofUserResponse failed", e);
@@ -684,6 +751,13 @@ public final class HakeRNHooks {
     }
 
     /**
+     * Alias for onMessageContent for API completeness.
+     */
+    public static void postProcessMessageSpannable(TextView view, Spannable spannable, String messageId) {
+        onMessageContent(view, spannable, messageId);
+    }
+
+    /**
      * Called from br.r.h branches / ReactTextViewManager / PreparedLayoutTextViewManager / br.d
      * for every text spannable. Applies message text colors, author colors, deleted color,
      * rainbow and custom font.
@@ -705,12 +779,14 @@ public final class HakeRNHooks {
         removeSpans(spannable, RainbowSpan.class);
         removeSpans(spannable, HakeFontSpan.class);
         if (length == 0) {
+            restoreOriginalTextColor(view);
             return;
         }
 
         String raw = spannable.toString();
         String trimmed = raw.trim();
         if (trimmed.isEmpty()) {
+            restoreOriginalTextColor(view);
             return;
         }
 
@@ -744,7 +820,17 @@ public final class HakeRNHooks {
             // cr.e gradient spans so Discord/RN spans cannot override our text color/rainbow.
             removeConflictingColorSpans(spannable);
             spannable.setSpan(span, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            if (view != null && span instanceof RainbowSpan) {
+        }
+        if (view != null) {
+            if (span instanceof HakeTextColorSpan) {
+                if (!(view.getTag(TAG_ORIG_TEXT_COLOR) instanceof Integer)) {
+                    view.setTag(TAG_ORIG_TEXT_COLOR, view.getCurrentTextColor());
+                }
+                view.setTextColor(((HakeTextColorSpan) span).getForegroundColor());
+            } else {
+                restoreOriginalTextColor(view);
+            }
+            if (span instanceof RainbowSpan) {
                 view.postInvalidateOnAnimation();
             }
         }
@@ -752,6 +838,17 @@ public final class HakeRNHooks {
         if (custom != null) {
             spannable.setSpan(new HakeFontSpan(custom), 0, length,
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+    }
+
+    private static void restoreOriginalTextColor(TextView view) {
+        if (view == null) {
+            return;
+        }
+        Object saved = view.getTag(TAG_ORIG_TEXT_COLOR);
+        if (saved instanceof Integer) {
+            view.setTextColor((Integer) saved);
+            view.setTag(TAG_ORIG_TEXT_COLOR, null);
         }
     }
 
@@ -1052,8 +1149,12 @@ public final class HakeRNHooks {
 
     private static boolean hasBackgroundImage() {
         try {
+            if (Prefs.getInt(PreferenceKeys.BACKGROUND_MODE, Background.MODE_OFF) != Background.MODE_FILE) {
+                return false;
+            }
             String path = Prefs.getString(PreferenceKeys.BACKGROUND_PATH, null);
-            return path != null && !path.isEmpty() && new File(path).exists();
+            return BUILTIN_HAKE_BG.equals(path)
+                    || (path != null && !path.isEmpty() && new File(path).exists());
         } catch (Throwable ignored) {
             return false;
         }
@@ -1119,7 +1220,7 @@ public final class HakeRNHooks {
             }
             if (mode == Background.MODE_FILE) {
                 String path = Prefs.getString(PreferenceKeys.BACKGROUND_PATH, null);
-                Bitmap bitmap = loadBackgroundBitmap(path);
+                Bitmap bitmap = loadBackgroundBitmap(activity, path);
                 if (bitmap == null) {
                     backgroundImageReady = false;
                     return;
@@ -1192,12 +1293,60 @@ public final class HakeRNHooks {
         }
     }
 
-    private static Bitmap loadBackgroundBitmap(String path) {
+    private static Bitmap loadBackgroundBitmap(Context context, String path) {
         try {
             if (path == null || path.isEmpty()) {
                 return null;
             }
-            Bitmap bitmap = BitmapFactory.decodeFile(path);
+            Bitmap bitmap;
+            if (BUILTIN_HAKE_BG.equals(path)) {
+                Context ctx = context;
+                if (ctx == null && reactContext instanceof Context) {
+                    ctx = (Context) reactContext;
+                }
+                if (ctx == null) {
+                    return null;
+                }
+                int resId = ctx.getResources().getIdentifier(
+                        "hake_background", "drawable", ctx.getPackageName());
+                if (resId == 0) {
+                    return null;
+                }
+                Bitmap raw = BitmapFactory.decodeResource(ctx.getResources(), resId);
+                if (raw == null) {
+                    return null;
+                }
+                int srcW = raw.getWidth();
+                int srcH = raw.getHeight();
+                if (srcW <= 0 || srcH <= 0) {
+                    raw.recycle();
+                    return null;
+                }
+                DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+                int targetW = dm != null && dm.widthPixels > 0 ? dm.widthPixels : srcW;
+                int targetH = dm != null && dm.heightPixels > 0 ? dm.heightPixels : srcH;
+                Bitmap out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(out);
+                float scale = Math.max(
+                        (float) targetW / (float) srcW,
+                        (float) targetH / (float) srcH);
+                float drawW = srcW * scale;
+                float drawH = srcH * scale;
+                float dx = (targetW - drawW) * 0.5f;
+                float dy = (targetH - drawH) * 0.5f;
+                Matrix matrix = new Matrix();
+                matrix.setScale(scale, scale);
+                matrix.postTranslate(dx, dy);
+                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                canvas.drawBitmap(raw, matrix, paint);
+                canvas.drawColor(0x9909111E);
+                if (raw != out) {
+                    raw.recycle();
+                }
+                bitmap = out;
+            } else {
+                bitmap = BitmapFactory.decodeFile(path);
+            }
             if (bitmap == null) {
                 return null;
             }
@@ -1237,18 +1386,22 @@ public final class HakeRNHooks {
             if (!id.isEmpty()) {
                 selfUserId = id;
             }
-            actualPremiumType = user.optInt("premium_type", 0);
+            actualPremiumType = !user.isNull("premium_type") ? user.optInt("premium_type", 0) : 0;
         }
 
         boolean changed = false;
+        StringBuilder diag = new StringBuilder();
         if (shouldSpoofPremium() && actualPremiumType != 2) {
             if (user != null) {
-                changed |= spoofPremiumAndPerks(user);
+                changed |= spoofPremiumAndPerks(user, diag);
             }
             if (data.has("premium_type") || data.has("perks")) {
-                changed |= spoofPremiumAndPerks(data);
+                changed |= spoofPremiumAndPerks(data, diag.length() == 0 ? diag : null);
             }
         }
+        LogUtils.log(TAG, "READY actualPremiumType=" + actualPremiumType
+                + (diag.length() > 0 ? " " + diag : " perks=untouched")
+                + " changed=" + changed);
 
         // READY can also contain guild objects with their sticker metadata.
         JSONArray guilds = data.optJSONArray("guilds");
@@ -1270,15 +1423,25 @@ public final class HakeRNHooks {
         String id = target.optString("id", "");
         if (id.isEmpty() || id.equals(selfUserId)) {
             if (target.has("premium_type") || id.equals(selfUserId)) {
-                actualPremiumType = target.optInt("premium_type", actualPremiumType);
+                actualPremiumType = !target.isNull("premium_type")
+                        ? target.optInt("premium_type", actualPremiumType)
+                        : 0;
             }
             if (shouldSpoofPremium() && actualPremiumType != 2) {
-                if (spoofPremiumAndPerks(target)) {
+                StringBuilder diag = new StringBuilder();
+                boolean changed = spoofPremiumAndPerks(target, diag);
+                LogUtils.log(TAG, "USER_UPDATE actualPremiumType=" + actualPremiumType
+                        + (diag.length() > 0 ? " " + diag : "")
+                        + " changed=" + changed);
+                if (changed) {
                     if (user != null) {
                         data.put("user", user);
                     }
                     return root.toString();
                 }
+            } else {
+                LogUtils.log(TAG, "USER_UPDATE actualPremiumType=" + actualPremiumType
+                        + " perks=untouched changed=false");
             }
         }
         return root.toString();
@@ -1289,6 +1452,10 @@ public final class HakeRNHooks {
      * (ANIMATED_EMOJIS, EMOJIS_EVERYWHERE, STICKERS_EVERYWHERE, SOUNDBOARD_EVERYWHERE).
      */
     private static boolean spoofPremiumAndPerks(JSONObject target) {
+        return spoofPremiumAndPerks(target, null);
+    }
+
+    private static boolean spoofPremiumAndPerks(JSONObject target, StringBuilder diag) {
         if (target == null) {
             return false;
         }
@@ -1299,24 +1466,48 @@ public final class HakeRNHooks {
                 changed = true;
             }
             JSONObject perks = target.optJSONObject("perks");
-            if (perks != null) {
-                JSONArray mask = perks.optJSONArray("active_perks_bitmask");
-                if (mask != null && mask.length() > 0) {
-                    String raw = mask.optString(0, "0");
-                    BigInteger bits;
-                    try {
-                        bits = new BigInteger(raw);
-                    } catch (Throwable ignored) {
-                        bits = BigInteger.ZERO;
-                    }
-                    // Enable low perk flags (ANIMATED_EMOJIS, EMOJIS_EVERYWHERE, STICKERS_EVERYWHERE, SOUNDBOARD_EVERYWHERE).
-                    BigInteger spoofBits = BigInteger.valueOf(0x1fL);
-                    BigInteger updated = bits.or(spoofBits);
-                    if (!updated.equals(bits)) {
-                        mask.put(0, updated.toString());
-                        changed = true;
-                    }
+            boolean perksPresent = perks != null;
+            if (perks == null) {
+                perks = new JSONObject();
+                perks.put("config_by_perk", new JSONObject());
+                perks.put("rules_version", 1);
+                perks.put("active_perks_bitmask", new JSONArray());
+                target.put("perks", perks);
+                changed = true;
+            }
+            JSONArray mask = perks.optJSONArray("active_perks_bitmask");
+            if (mask == null) {
+                mask = new JSONArray();
+                perks.put("active_perks_bitmask", mask);
+                changed = true;
+            }
+            String maskBefore = mask.length() == 0 ? "empty" : mask.optString(0, "0");
+            if (mask.length() == 0) {
+                mask.put("0");
+                changed = true;
+            }
+            String raw = mask.optString(0, "0");
+            BigInteger bits;
+            try {
+                bits = new BigInteger(raw);
+            } catch (Throwable ignored) {
+                bits = BigInteger.ZERO;
+            }
+            // Enable low perk flags (bits 0..4: ANIMATED_EMOJIS=1, EMOJIS_EVERYWHERE=2,
+            // STICKERS_EVERYWHERE=3, SOUNDBOARD_EVERYWHERE=4).
+            BigInteger spoofBits = BigInteger.valueOf(0x1fL);
+            BigInteger updated = bits.or(spoofBits);
+            String maskAfter = updated.toString();
+            if (!updated.equals(bits) || !maskAfter.equals(raw)) {
+                mask.put(0, maskAfter);
+                changed = true;
+            }
+            if (diag != null) {
+                if (diag.length() > 0) {
+                    diag.append(' ');
                 }
+                diag.append("perks=").append(perksPresent ? "present" : "synthesized")
+                        .append(" mask=").append(maskBefore).append("->").append(maskAfter);
             }
         } catch (Throwable e) {
             LogUtils.log(TAG, "spoofPremiumAndPerks failed", e);

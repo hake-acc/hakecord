@@ -6456,17 +6456,16 @@
     </style>
     <style name="PrefsTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:textColorPrimary">#fff1f5fb</item>
-        <item name="android:textColorSecondary">#ff9fb0c9</item>
-        <item name="android:windowBackground">#ff0f1725</item>
+        <item name="android:textColorSecondary">#ff9fb6d4</item>
+        <item name="android:windowBackground">#ff09111e</item>
         <item name="android:textColor">#fff1f5fb</item>
-        <item name="android:background">#ff0f1725</item>
         <item name="android:divider">@null</item>
         <item name="android:dividerHeight">0.0dip</item>
         <item name="android:listDivider">@null</item>
-        <item name="android:colorControlActivated">@color/brand_500</item>
-        <item name="android:colorAccent">@color/brand_500</item>
-        <item name="android:colorPrimary">@color/brand_500</item>
-        <item name="android:colorPrimaryDark">@color/brand_500</item>
+        <item name="android:colorControlActivated">#ff3d8cff</item>
+        <item name="android:colorAccent">#ff3d8cff</item>
+        <item name="android:colorPrimary">#ff3d8cff</item>
+        <item name="android:colorPrimaryDark">#ff0d1a2e</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="colorPrimaryDivider">@android:color/transparent</item>
@@ -6474,17 +6473,16 @@
     </style>
 	<style name="PrefsTheme.NoRebrand" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:textColorPrimary">#fff1f5fb</item>
-        <item name="android:textColorSecondary">#ff9fb0c9</item>
-        <item name="android:windowBackground">#ff0f1725</item>
+        <item name="android:textColorSecondary">#ff9fb6d4</item>
+        <item name="android:windowBackground">#ff09111e</item>
         <item name="android:textColor">#fff1f5fb</item>
-        <item name="android:background">#ff0f1725</item>
         <item name="android:divider">@null</item>
         <item name="android:dividerHeight">0.0dip</item>
         <item name="android:listDivider">@null</item>
-        <item name="android:colorControlActivated">@color/legacy_brand_500</item>
-        <item name="android:colorAccent">@color/legacy_brand_500</item>
-        <item name="android:colorPrimary">@color/legacy_brand_500</item>
-        <item name="android:colorPrimaryDark">@color/legacy_brand_500</item>
+        <item name="android:colorControlActivated">#ff7289da</item>
+        <item name="android:colorAccent">#ff7289da</item>
+        <item name="android:colorPrimary">#ff7289da</item>
+        <item name="android:colorPrimaryDark">#ff0d1a2e</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="colorPrimaryDivider">@android:color/transparent</item>

@@ -168,12 +168,12 @@ public class Colors {
     }
 
     public static int getBarBackground() {
-        return Color.parseColor(ThemingTools.isDarkModeOn() ? "#ff162336" : "#fff4f9ff");
+        return Color.parseColor(ThemingTools.isDarkModeOn() ? "#ff0d1a2e" : "#fff4f9ff");
     }
 
     public static int getThemeBackground() {
         // Hakecord settings dialogs/popups always use the clean navy surface
-        return Color.parseColor("#ff0f1725");
+        return Color.parseColor("#ff09111e");
     }
 
     public static int getDialogTextColor() {
@@ -181,7 +181,7 @@ public class Colors {
     }
 
     public static int getDialogHintTextColor() {
-        return Color.parseColor("#ff9fb0c9");
+        return Color.parseColor("#ff9fb6d4");
     }
 
     public static int getNavigationBarColor() {
@@ -191,7 +191,7 @@ public class Colors {
             case ModelUserSettings.THEME_PURE_EVIL:
                 return Color.BLACK;
             default:
-                return Color.parseColor("#ff0b1320");
+                return Color.parseColor("#ff09111e");
         }
     }
 }
