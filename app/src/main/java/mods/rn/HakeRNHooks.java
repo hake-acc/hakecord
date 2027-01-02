@@ -161,14 +161,14 @@ public final class HakeRNHooks {
     private static volatile boolean removeInviteButton = false;
     private static volatile boolean hideReactionDelete = false;
 
-    // Discord 359 dark theme surface colors. Only neutral surfaces are remapped so
-    // buttons, badges and accent colors keep their original appearance.
+    // Discord 359 dark theme surface colors only. White/light-grey pills and badges
+    // (such as "EARLY ACCESS") are intentionally excluded so dark text on light pills
+    // stays crisp and readable.
     private static final int[] SURFACE_COLORS = {
             0xff313338, 0xff2b2d31, 0xff1e1f22, 0xff232428, 0xff383a40,
             0xff404249, 0xff111214, 0xff26272a, 0xff2e3035, 0xff36393f,
             0xff202225, 0xff292b2f, 0xff242529, 0xff393c41, 0xff35373c,
-            0xff121214, 0xff0f1012, 0xff000000,
-            0xffffffff, 0xfff2f3f5, 0xffe3e5e8, 0xffebedef
+            0xff121214, 0xff0f1012, 0xff000000
     };
 
     private HakeRNHooks() {
@@ -1145,17 +1145,22 @@ public final class HakeRNHooks {
                     && (rgb == 0x5865f2 || rgb == 0x4752c4 || rgb == 0x7289da)) {
                 return (alpha << 24) | (customAccent & 0x00ffffff);
             }
+            // Skip translucent tints/overlays (shadows, status bubble highlights, inner wrappers)
+            // so their original alpha is never forced opaque into flat rectangles.
+            if (alpha < 220) {
+                return color;
+            }
             int mode = Prefs.getInt(PreferenceKeys.BACKGROUND_MODE, Background.MODE_OFF);
             if (!isDiscordSurfaceColor(color)) {
                 return color;
             }
+            int luma = ((rgb >> 16) & 0xff) + ((rgb >> 8) & 0xff) + (rgb & 0xff);
             if (mode == Background.MODE_OFF) {
                 if (stockPreset) {
                     return color;
                 }
                 // Apply designer midnight-navy / preset surfaces across Discord 359
-                int luma = ((rgb >> 16) & 0xff) + ((rgb >> 8) & 0xff) + (rgb & 0xff);
-                int mapped = luma <= 115
+                int mapped = luma <= 105
                         ? mods.ui.HakecordTheme.getCanvasColor()
                         : mods.ui.HakecordTheme.getCardColor();
                 return (alpha << 24) | (mapped & 0x00ffffff);
@@ -1168,7 +1173,11 @@ public final class HakeRNHooks {
                     && (backgroundImageReady || hasBackgroundImage())) {
                 int opacity = Prefs.getInt(mods.ui.HakecordTheme.KEY_BG_OPACITY, 80);
                 int surfaceAlpha = Math.round(Math.max(0, Math.min(100, opacity)) * 2.15f);
-                int base = stockPreset ? rgb : (mods.ui.HakecordTheme.getCanvasColor() & 0x00ffffff);
+                // Preserve canvas vs card surface depth instead of stamping every box the same color
+                int mapped = luma <= 105
+                        ? mods.ui.HakecordTheme.getCanvasColor()
+                        : mods.ui.HakecordTheme.getCardColor();
+                int base = stockPreset ? rgb : (mapped & 0x00ffffff);
                 return (surfaceAlpha << 24) | base;
             }
         } catch (Throwable e) {
@@ -1203,15 +1212,9 @@ public final class HakeRNHooks {
         int max = Math.max(r, Math.max(g, b));
         int min = Math.min(r, Math.min(g, b));
         int diff = max - min;
-        if (diff <= 20) {
-            if (max <= 118) {
-                return true;
-            }
-            if (min >= 215 && diff <= 14) {
-                return true;
-            }
-        }
-        return false;
+        // Restrict dynamic fallback strictly to dark-theme surfaces (#000000-#4a4a4a).
+        // Never remap muted grey icons, borders, status dots, or bright white badges.
+        return diff <= 20 && max <= 74;
     }
 
     /**
@@ -1305,9 +1308,7 @@ public final class HakeRNHooks {
             Drawable background = view.getBackground();
             if (background instanceof ColorDrawable) {
                 int current = ((ColorDrawable) background).getColor();
-                if ((current >>> 24) == 0) {
-                    // already transparent
-                } else if (isDiscordSurfaceColor(current)) {
+                if ((current >>> 24) >= 220 && isDiscordSurfaceColor(current)) {
                     if (mode == Background.MODE_COLOR) {
                         ((ColorDrawable) background).setColor(targetColor);
                     } else if (mode == Background.MODE_FILE) {
