@@ -137,25 +137,40 @@ public final class HakecordSettingsDock {
     }
 
     private static View buildDockCard(final Activity activity, final ViewGroup decor) {
-        int cardFill = HakecordTheme.withAlpha(HakecordTheme.getCardColor(), 0xf2);
-        int border = HakecordTheme.withAlpha(HakecordTheme.getAccentColor(), 0xaa);
+        int cardFill = HakecordTheme.withAlpha(HakecordTheme.getCardColor(), 0xf5);
+        int border = HakecordTheme.withAlpha(HakecordTheme.getCardBorderColor(), 0xee);
+
+        LinearLayout wrapper = new LinearLayout(activity);
+        wrapper.setOrientation(LinearLayout.VERTICAL);
+        wrapper.setPadding(HakecordTheme.dp(activity, 12), HakecordTheme.dp(activity, 8),
+                HakecordTheme.dp(activity, 12), HakecordTheme.dp(activity, 10));
+        wrapper.setBackground(HakecordTheme.cardDrawable(activity,
+                HakecordTheme.withAlpha(HakecordTheme.getCanvasColor(), 0xee),
+                HakecordTheme.withAlpha(HakecordTheme.getAccentColor(), 0x66), 18f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            wrapper.setElevation(HakecordTheme.dp(activity, 10));
+        }
+
+        // Small vanilla Discord / Vencord style section header
+        TextView hdr = HakecordTheme.makeText(activity, "HAKECORD", 11f, HakecordTheme.SKY_HIGHLIGHT, true);
+        hdr.setLetterSpacing(0.08f);
+        hdr.setPadding(HakecordTheme.dp(activity, 6), HakecordTheme.dp(activity, 2),
+                HakecordTheme.dp(activity, 6), HakecordTheme.dp(activity, 6));
+        wrapper.addView(hdr);
 
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(
-                HakecordTheme.dp(activity, 14),
                 HakecordTheme.dp(activity, 12),
+                HakecordTheme.dp(activity, 10),
                 HakecordTheme.dp(activity, 12),
-                HakecordTheme.dp(activity, 12)
+                HakecordTheme.dp(activity, 10)
         );
-        row.setBackground(HakecordTheme.rippleCard(activity, cardFill, border, 16f));
-        if (Build.VERSION.SDK_INT >= 21) {
-            row.setElevation(HakecordTheme.dp(activity, 8));
-        }
+        row.setBackground(HakecordTheme.rippleCard(activity, cardFill, border, 14f));
 
-        // Mascot / icon badge
-        int iconSize = HakecordTheme.dp(activity, 40);
+        // Authentic HAKE mascot icon badge
+        int iconSize = HakecordTheme.dp(activity, 34);
         int iconRes = HakecordTheme.resolveDrawable(activity, "hake_about_icon");
         if (iconRes == 0) {
             iconRes = HakecordTheme.resolveDrawable(activity, "bluecord_logo_big");
@@ -164,7 +179,7 @@ public final class HakecordSettingsDock {
             ImageView iv = new ImageView(activity);
             iv.setImageResource(iconRes);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackground(HakecordTheme.cardDrawable(activity, HakecordTheme.getAccentColor(), 0, 11f));
+            iv.setBackground(HakecordTheme.cardDrawable(activity, HakecordTheme.getAccentColor(), 0, 9f));
             if (Build.VERSION.SDK_INT >= 21) {
                 iv.setClipToOutline(true);
             }
@@ -173,7 +188,7 @@ public final class HakecordSettingsDock {
             row.addView(iv, ivLp);
         } else {
             View badge = HakecordTheme.iconBadge(activity, HakecordTheme.HakeGlyph.CROWN,
-                    HakecordTheme.getAccentColor(), Color.WHITE, 40);
+                    HakecordTheme.getAccentColor(), Color.WHITE, 34);
             ((LinearLayout.LayoutParams) badge.getLayoutParams()).setMarginEnd(HakecordTheme.dp(activity, 12));
             row.addView(badge);
         }
@@ -189,21 +204,19 @@ public final class HakecordSettingsDock {
         title.setEllipsize(TextUtils.TruncateAt.END);
         textCol.addView(title);
 
-        TextView sub = HakecordTheme.makeText(activity, "Core \u00b7 Plugins \u00b7 Themes \u00b7 CSS", 12f,
+        TextView sub = HakecordTheme.makeText(activity, "Plugins \u00b7 Themes \u00b7 Custom CSS \u00b7 v1.0.0", 11.5f,
                 HakecordTheme.TEXT_SECONDARY, false);
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
         textCol.addView(sub);
         row.addView(textCol);
 
-        TextView openPill = HakecordTheme.makePill(activity, "Open \u203a",
-                HakecordTheme.getAccentColor(), 0, Color.WHITE, 12.5f);
-        openPill.setPadding(HakecordTheme.dp(activity, 14), HakecordTheme.dp(activity, 7),
-                HakecordTheme.dp(activity, 14), HakecordTheme.dp(activity, 7));
-        openPill.setClickable(false);
-        LinearLayout.LayoutParams pillLp = HakecordTheme.wrapWrap();
-        pillLp.setMarginStart(HakecordTheme.dp(activity, 8));
-        row.addView(openPill, pillLp);
+        HakecordTheme.HakeGlyph chev = new HakecordTheme.HakeGlyph(
+                activity, HakecordTheme.HakeGlyph.CHEVRON, HakecordTheme.TEXT_SECONDARY);
+        LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams(
+                HakecordTheme.dp(activity, 18), HakecordTheme.dp(activity, 18));
+        chLp.setMarginStart(HakecordTheme.dp(activity, 6));
+        row.addView(chev, chLp);
 
         row.setClickable(true);
         row.setOnClickListener(v -> {
@@ -215,7 +228,8 @@ public final class HakecordSettingsDock {
                 LogUtils.log(TAG, "failed to launch HakecordSettingsActivity", t);
             }
         });
-        return row;
+        wrapper.addView(row, HakecordTheme.matchWrap());
+        return wrapper;
     }
 
     private static void updateCardVisibility(View card, boolean show) {

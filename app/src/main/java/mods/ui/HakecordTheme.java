@@ -305,6 +305,57 @@ public final class HakecordTheme {
         return tv;
     }
 
+    /**
+     * Vanilla Discord / Vencord / BetterDiscord style uppercase category section header
+     * with a tiny playful sky-blue sparkle/dot accent.
+     */
+    public static View makeCategoryHeader(Context ctx, String label) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(ctx, 6), dp(ctx, 14), dp(ctx, 6), dp(ctx, 6));
+
+        View dot = new View(ctx);
+        dot.setBackground(cardDrawable(ctx, SKY_HIGHLIGHT, 0, 999f));
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dp(ctx, 5), dp(ctx, 5));
+        dLp.setMarginEnd(dp(ctx, 7));
+        row.addView(dot, dLp);
+
+        TextView tv = makeText(ctx, label.toUpperCase(java.util.Locale.US), 11.5f, 0xff8abfff, true);
+        tv.setLetterSpacing(0.08f);
+        row.addView(tv);
+        return row;
+    }
+
+    /**
+     * Vanilla Discord-style grouped rounded container joining rows with crisp inset hairlines.
+     */
+    public static LinearLayout makeCategoryGroup(Context ctx) {
+        LinearLayout group = new LinearLayout(ctx);
+        group.setOrientation(LinearLayout.VERTICAL);
+        group.setBackground(cardDrawable(ctx, getCardColor(), getCardBorderColor(), getCardRadiusDp()));
+        if (Build.VERSION.SDK_INT >= 21) {
+            group.setClipToOutline(true);
+        }
+        LinearLayout.LayoutParams lp = matchWrap();
+        lp.bottomMargin = dp(ctx, 4);
+        group.setLayoutParams(lp);
+        return group;
+    }
+
+    /**
+     * Adds an inset hairline divider between adjacent rows inside a category group.
+     */
+    public static void addGroupDivider(Context ctx, LinearLayout group, int indentStartDp) {
+        View line = new View(ctx);
+        line.setBackgroundColor(withAlpha(getCardBorderColor(), 0xaa));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(ctx, 0.8f)));
+        lp.setMarginStart(dp(ctx, indentStartDp));
+        lp.setMarginEnd(dp(ctx, 12));
+        group.addView(line, lp);
+    }
+
     public static LinearLayout.LayoutParams matchWrap() {
         return new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
