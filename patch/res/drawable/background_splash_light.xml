@@ -2,14 +2,10 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:startColor="#ff183868"
-                android:centerColor="#ff0f1d38"
-                android:endColor="#ff0d152b" />
+            <solid android:color="#ff0f1d38" />
         </shape>
     </item>
-    <item android:width="156dip" android:height="156dip" android:gravity="center">
+    <item android:width="184dip" android:height="184dip" android:gravity="center">
         <bitmap
             android:gravity="fill"
             android:src="@drawable/hake_orig_logo"
