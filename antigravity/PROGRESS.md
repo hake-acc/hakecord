@@ -99,4 +99,4 @@ python -c "import dev; print(dev.shot('name'))"
 - Foreground at end of session: `com.microsoft.rdc.androidx/...SessionActivity` (remote desktop, landscape); Hakecord task still present (launchable via `am start`).
 - Hakecord account: Testing Alt Account; server: UG's Civilization.
 - `persist.security.adbinput=0` (root cause of blocked input/install); `adb_enabled=0`, `adb_wifi_enabled=1`; users: 0 Owner, 999 XSpace.
-- `autoclicker.apk` and `securitycenter.apk` pulled to `hc_build` if MIUI behavior needs inspection.
+- `autoclicker.apk` (4.5 MB) was pulled to `hc_build`; `securitycenter.apk` pull was interrupted at ~85 MB (complete size ~110 MB) — re-pull if MIUI behavior needs inspection.
