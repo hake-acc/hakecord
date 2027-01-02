@@ -33,6 +33,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.lang.reflect.Method;
+import java.math.BigInteger;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -374,7 +375,9 @@ public final class HakeRNHooks {
                 return;
             }
             if (!((url.contains("/channels/") && url.contains("/messages"))
-                    || url.contains("/users/@me"))) {
+                    || url.contains("/users/@me")
+                    || (selfUserId != null && !selfUserId.isEmpty()
+                        && url.contains("/users/" + selfUserId)))) {
                 return;
             }
             synchronized (REQUEST_URLS) {
@@ -407,9 +410,12 @@ public final class HakeRNHooks {
             if (url == null) {
                 return data;
             }
-            if (url.contains("/users/@me")
-                    && !url.contains("/users/@me/")
-                    && !url.contains("/guilds")) {
+            if (url.contains("/users/@me") && !url.contains("/guilds")) {
+                return spoofUserResponse(data);
+            }
+            if (selfUserId != null && !selfUserId.isEmpty()
+                    && url.contains("/users/" + selfUserId)
+                    && url.contains("/profile")) {
                 return spoofUserResponse(data);
             }
             if (!url.contains("/messages")) {
@@ -446,17 +452,30 @@ public final class HakeRNHooks {
             if (trimmed.isEmpty() || trimmed.charAt(0) != '{') {
                 return data;
             }
-            JSONObject user = new JSONObject(trimmed);
-            String id = user.optString("id", "");
-            if (!id.isEmpty()) {
-                selfUserId = id;
+            JSONObject obj = new JSONObject(trimmed);
+            JSONObject user = obj.has("user") ? obj.optJSONObject("user") : obj;
+            boolean changed = false;
+            if (user != null) {
+                String id = user.optString("id", "");
+                if (!id.isEmpty() && (user == obj || id.equals(selfUserId))) {
+                    if (user == obj) {
+                        selfUserId = id;
+                    }
+                    int premium = user.optInt("premium_type", actualPremiumType);
+                    actualPremiumType = premium;
+                }
+                if (shouldSpoofPremium() && actualPremiumType != 2) {
+                    if (spoofPremiumAndPerks(user)) {
+                        changed = true;
+                    }
+                }
             }
-            int premium = user.optInt("premium_type", actualPremiumType);
-            actualPremiumType = premium;
-            if (shouldSpoofPremium() && premium != 2) {
-                user.put("premium_type", 2);
-                return user.toString();
+            if (user != obj && shouldSpoofPremium() && actualPremiumType != 2) {
+                if (spoofPremiumAndPerks(obj)) {
+                    changed = true;
+                }
             }
+            return changed ? obj.toString() : data;
         } catch (Throwable e) {
             LogUtils.log(TAG, "spoofUserResponse failed", e);
         }
@@ -644,62 +663,116 @@ public final class HakeRNHooks {
     }
 
     /**
-     * Called from br.r.h branches / ReactTextViewManager / br.d for every text spannable.
-     * Applies message text colors, author colors, deleted color, rainbow and custom font.
+     * Called from com.discord.chat.presentation.message.view.MessageContentView before
+     * setDraweeSpanStringBuilder(SpannableStringBuilder). Gives us the exact messageId.
+     */
+    public static void onMessageContent(TextView view, Spannable spannable, String messageId) {
+        if (spannable == null) {
+            return;
+        }
+        try {
+            MessageInfo direct = null;
+            if (messageId != null && !messageId.isEmpty()) {
+                synchronized (LOCK) {
+                    direct = MESSAGE_CACHE.get(messageId);
+                }
+            }
+            applySpannableTheme(spannable, direct, view);
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "onMessageContent failed", e);
+        }
+    }
+
+    /**
+     * Called from br.r.h branches / ReactTextViewManager / PreparedLayoutTextViewManager / br.d
+     * for every text spannable. Applies message text colors, author colors, deleted color,
+     * rainbow and custom font.
      */
     public static void postProcessSpannable(Spannable spannable) {
         if (spannable == null) {
             return;
         }
         try {
-            int length = spannable.length();
-            removeSpans(spannable, HakeTextColorSpan.class);
-            removeSpans(spannable, RainbowSpan.class);
-            removeSpans(spannable, HakeFontSpan.class);
-            if (length == 0) {
-                return;
-            }
+            applySpannableTheme(spannable, null, null);
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "postProcessSpannable failed", e);
+        }
+    }
 
-            String raw = spannable.toString();
-            String trimmed = raw.trim();
-            if (trimmed.isEmpty()) {
-                return;
-            }
+    private static void applySpannableTheme(Spannable spannable, MessageInfo directMessage, TextView view) {
+        int length = spannable.length();
+        removeSpans(spannable, HakeTextColorSpan.class);
+        removeSpans(spannable, RainbowSpan.class);
+        removeSpans(spannable, HakeFontSpan.class);
+        if (length == 0) {
+            return;
+        }
 
-            Object span = null;
-            boolean deleted = raw.contains(DELETED_SUFFIX);
-            if (deleted) {
-                span = new HakeTextColorSpan(deletedMessageColor);
-            } else {
-                MessageInfo message = lookupMessage(trimmed);
-                if (message != null) {
-                    if (animateTextMessages) {
-                        span = new RainbowSpan();
-                    } else if ("Custom Colors".equals(textColorMode)) {
-                        int color = message.isSelf() ? outgoingTextColor : incomingTextColor;
-                        span = new HakeTextColorSpan(color);
-                    } else if ("Match Role Color".equals(textColorMode)
-                            && message.roleColor != 0) {
-                        span = new HakeTextColorSpan(message.roleColor);
-                    }
-                } else if (customAuthorColors) {
-                    MessageInfo author = lookupAuthor(trimmed);
-                    if (author != null) {
-                        int color = author.isSelf() ? outgoingAuthorTextColor : incomingAuthorTextColor;
-                        span = new HakeTextColorSpan(color);
+        String raw = spannable.toString();
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+
+        Object span = null;
+        boolean deleted = (directMessage != null && directMessage.deleted)
+                || raw.contains(DELETED_SUFFIX);
+        if (deleted) {
+            span = new HakeTextColorSpan(deletedMessageColor);
+        } else {
+            MessageInfo message = directMessage != null ? directMessage : lookupMessage(trimmed);
+            if (message != null) {
+                if (animateTextMessages) {
+                    span = new RainbowSpan();
+                } else if ("Custom Colors".equals(textColorMode)) {
+                    int color = message.isSelf() ? outgoingTextColor : incomingTextColor;
+                    span = new HakeTextColorSpan(color);
+                } else if ("Match Role Color".equals(textColorMode)
+                        && message.roleColor != 0) {
+                    span = new HakeTextColorSpan(message.roleColor);
+                }
+            } else if (customAuthorColors) {
+                MessageInfo author = lookupAuthor(trimmed);
+                if (author != null) {
+                    int color = author.isSelf() ? outgoingAuthorTextColor : incomingAuthorTextColor;
+                    span = new HakeTextColorSpan(color);
+                }
+            }
+        }
+        if (span != null) {
+            // Remove existing ForegroundColorSpan (including RN's cr.i subclass) and
+            // cr.e gradient spans so Discord/RN spans cannot override our text color/rainbow.
+            removeConflictingColorSpans(spannable);
+            spannable.setSpan(span, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (view != null && span instanceof RainbowSpan) {
+                view.postInvalidateOnAnimation();
+            }
+        }
+        Typeface custom = getCustomTypeface();
+        if (custom != null) {
+            spannable.setSpan(new HakeFontSpan(custom), 0, length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+    }
+
+    private static void removeConflictingColorSpans(Spannable spannable) {
+        int length = spannable.length();
+        ForegroundColorSpan[] colorSpans = spannable.getSpans(0, length, ForegroundColorSpan.class);
+        if (colorSpans != null) {
+            for (ForegroundColorSpan cs : colorSpans) {
+                spannable.removeSpan(cs);
+            }
+        }
+        Object[] allSpans = spannable.getSpans(0, length, Object.class);
+        if (allSpans != null) {
+            for (Object s : allSpans) {
+                if (s != null) {
+                    String name = s.getClass().getName();
+                    if ("cr.e".equals(name)) {
+                        spannable.removeSpan(s);
                     }
                 }
             }
-            if (span != null) {
-                spannable.setSpan(span, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            Typeface custom = getCustomTypeface();
-            if (custom != null) {
-                spannable.setSpan(new HakeFontSpan(custom), 0, length,
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-        } catch (Throwable e) {
-            LogUtils.log(TAG, "postProcessSpannable failed", e);
         }
     }
 
@@ -784,6 +857,24 @@ public final class HakeRNHooks {
             }
         } catch (Throwable e) {
             LogUtils.log(TAG, "onTextViewDraw failed", e);
+        }
+    }
+
+    /**
+     * Called from PreparedLayoutTextView.onDraw so Fabric text views also animate rainbow spans.
+     */
+    public static void onPreparedTextDraw(View view, CharSequence text) {
+        if (view == null || !animateTextMessages || !(text instanceof Spanned)) {
+            return;
+        }
+        try {
+            RainbowSpan[] spans = ((Spanned) text).getSpans(
+                    0, text.length(), RainbowSpan.class);
+            if (spans != null && spans.length > 0) {
+                view.postInvalidateOnAnimation();
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "onPreparedTextDraw failed", e);
         }
     }
 
@@ -1151,12 +1242,11 @@ public final class HakeRNHooks {
 
         boolean changed = false;
         if (shouldSpoofPremium() && actualPremiumType != 2) {
-            if (user != null && user.optInt("premium_type", 0) != 2) {
-                user.put("premium_type", 2);
-                changed = true;
-            } else if (data.has("premium_type") && data.optInt("premium_type", 0) != 2) {
-                data.put("premium_type", 2);
-                changed = true;
+            if (user != null) {
+                changed |= spoofPremiumAndPerks(user);
+            }
+            if (data.has("premium_type") || data.has("perks")) {
+                changed |= spoofPremiumAndPerks(data);
             }
         }
 
@@ -1182,16 +1272,56 @@ public final class HakeRNHooks {
             if (target.has("premium_type") || id.equals(selfUserId)) {
                 actualPremiumType = target.optInt("premium_type", actualPremiumType);
             }
-            if (shouldSpoofPremium() && actualPremiumType != 2
-                    && target.optInt("premium_type", 0) != 2) {
-                target.put("premium_type", 2);
-                if (user != null) {
-                    data.put("user", user);
+            if (shouldSpoofPremium() && actualPremiumType != 2) {
+                if (spoofPremiumAndPerks(target)) {
+                    if (user != null) {
+                        data.put("user", user);
+                    }
+                    return root.toString();
                 }
-                return root.toString();
             }
         }
         return root.toString();
+    }
+
+    /**
+     * Spoofs both legacy premium_type=2 and Discord 359's server-driven perks bitmask
+     * (ANIMATED_EMOJIS, EMOJIS_EVERYWHERE, STICKERS_EVERYWHERE, SOUNDBOARD_EVERYWHERE).
+     */
+    private static boolean spoofPremiumAndPerks(JSONObject target) {
+        if (target == null) {
+            return false;
+        }
+        boolean changed = false;
+        try {
+            if (target.optInt("premium_type", 0) != 2) {
+                target.put("premium_type", 2);
+                changed = true;
+            }
+            JSONObject perks = target.optJSONObject("perks");
+            if (perks != null) {
+                JSONArray mask = perks.optJSONArray("active_perks_bitmask");
+                if (mask != null && mask.length() > 0) {
+                    String raw = mask.optString(0, "0");
+                    BigInteger bits;
+                    try {
+                        bits = new BigInteger(raw);
+                    } catch (Throwable ignored) {
+                        bits = BigInteger.ZERO;
+                    }
+                    // Enable low perk flags (ANIMATED_EMOJIS, EMOJIS_EVERYWHERE, STICKERS_EVERYWHERE, SOUNDBOARD_EVERYWHERE).
+                    BigInteger spoofBits = BigInteger.valueOf(0x1fL);
+                    BigInteger updated = bits.or(spoofBits);
+                    if (!updated.equals(bits)) {
+                        mask.put(0, updated.toString());
+                        changed = true;
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "spoofPremiumAndPerks failed", e);
+        }
+        return changed;
     }
 
     private static void cacheGuildStickers(JSONObject data) {
