@@ -30,6 +30,7 @@ import mods.preference.QuickAccessPrefs;
 import mods.rn.HakeRNHooks;
 import mods.ui.HakecordAuthOverlay;
 import mods.ui.HakecordSettingsDock;
+import mods.ui.HakecordSplashOverlay;
 import mods.ui.HakecordTheme;
 import mods.utils.LogUtils;
 import mods.view.Colors;
@@ -118,6 +119,12 @@ public final class HakecordInit {
             HakeRNHooks.applyActivityBackground(activity);
         } catch (Throwable e) {
             LogUtils.log(TAG, "applyActivityBackground failed", e);
+        }
+
+        try {
+            HakecordSplashOverlay.attach(activity);
+        } catch (Throwable e) {
+            LogUtils.log(TAG, "HakecordSplashOverlay attach failed", e);
         }
 
         try {

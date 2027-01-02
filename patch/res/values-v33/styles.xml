@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="gboard_dark">
+        <item name="color">@android:color/system_neutral1_900</item>
+    </style>
+    <style name="gboard_light">
+        <item name="color">@android:color/system_neutral1_50</item>
+    </style>
+    <style name="yandex_dark">
+        <item name="color">@android:color/system_neutral2_900</item>
+    </style>
+    <style name="yandex_light">
+        <item name="color">@android:color/system_neutral2_50</item>
+    </style>
+    <style name="AppTheme.LightSplash" parent="@style/AppTheme">
+        <item name="android:windowBackground">@drawable/background_splash_light</item>
+        <item name="android:windowSplashScreenBackground">#ff0f1d38</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo_light</item>
+    </style>
+</resources>

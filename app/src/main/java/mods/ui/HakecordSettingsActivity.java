@@ -33,11 +33,19 @@ import android.widget.TextView;
 import java.io.File;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import org.json.JSONObject;
+
+import com.discord.models.user.MeUser;
+import com.discord.stores.StoreStream;
 
 import mods.DiscordTools;
 import mods.activity.BlueSettingsActivity;
@@ -45,15 +53,21 @@ import mods.colorpicker.ColorPickerView;
 import mods.colorpicker.builder.ColorPickerDialogBuilder;
 import mods.constants.PreferenceKeys;
 import mods.dialog.Dialogs;
+import mods.dialog.StandardAlerts;
+import mods.preference.AccountSwitcher;
 import mods.preference.Background;
 import mods.preference.CustomFont;
 import mods.preference.Prefs;
 import mods.rn.HakeRNHooks;
 import mods.ucrop.UCropUtils;
+import mods.utils.ClipboardUtil;
+import mods.utils.DisplayNameUtils;
 import mods.utils.FileUtils;
 import mods.utils.IntentUtils;
 import mods.utils.LogUtils;
 import mods.utils.StoragePermissionUtils;
+import mods.utils.StoreUtils;
+import mods.utils.StringUtils;
 import mods.utils.ToastUtil;
 
 /**
@@ -355,9 +369,9 @@ public class HakecordSettingsActivity extends Activity {
             bottom.setGravity(Gravity.END);
             bottom.setPadding(0, dp(10), 0, 0);
 
-            TextView btn = HakecordTheme.makePill(this, "Settings  \u203a",
-                    0xff283556, HakecordTheme.getCardBorderColor(), 0xffe0e8fa, 12f);
-            btn.setPadding(dp(14), dp(5), dp(14), dp(5));
+            TextView btn = HakecordTheme.makeButton3D(this, "Settings  \u203a",
+                    0xff33508a, 10f, 3f, 11.5f);
+            btn.setPadding(dp(14), dp(5), dp(14), dp(8));
             btn.setOnClickListener(settingsClick);
             bottom.addView(btn);
             card.addView(bottom, HakecordTheme.matchWrap());
@@ -381,14 +395,22 @@ public class HakecordSettingsActivity extends Activity {
 
     private View makeGroupRow(int glyph, int iconTint, String title, String subtitle,
                               String badgeText, View.OnClickListener onClick) {
+        return makeGroupRow(null, glyph, iconTint, title, subtitle, badgeText, onClick);
+    }
+
+    private View makeGroupRow(String legacyDrawable, int fallbackGlyph, int iconTint,
+                              String title, String subtitle, String badgeText,
+                              View.OnClickListener onClick) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(14), dp(12), dp(14), dp(12));
         row.setBackground(HakecordTheme.rippleCard(this, Color.TRANSPARENT, 0, 0f));
 
-        View badge = HakecordTheme.iconBadge(this, glyph,
-                HakecordTheme.withAlpha(iconTint, 0x2a), iconTint, 32);
+        View badge = legacyDrawable != null
+                ? HakecordTheme.legacyIconBadge(this, legacyDrawable, fallbackGlyph, iconTint, 34)
+                : HakecordTheme.iconBadge(this, fallbackGlyph,
+                        HakecordTheme.withAlpha(iconTint, 0x2a), iconTint, 34);
         ((LinearLayout.LayoutParams) badge.getLayoutParams()).setMarginEnd(dp(14));
         row.addView(badge);
 
@@ -478,34 +500,41 @@ public class HakecordSettingsActivity extends Activity {
                 : HakecordTheme.PRESET_DARK_MATTER.equals(preset) ? "Dark Matter"
                 : HakecordTheme.PRESET_STOCK.equals(preset) ? "Stock" : "Hacky Blue";
 
+        int backupCount = 0;
+        try {
+            backupCount = AccountSwitcher.AccountBackup.getBackups(this).size();
+        } catch (Throwable ignored) {
+        }
+
         // Vanilla Discord / BetterDiscord / Vencord style grouped categories:
         // 1. HAKECORD
         content.addView(HakecordTheme.makeCategoryHeader(this, "Hakecord"));
         LinearLayout coreGroup = HakecordTheme.makeCategoryGroup(this);
-        coreGroup.addView(makeGroupRow(HakecordTheme.HakeGlyph.GEAR, 0xff6eb6ff,
+        coreGroup.addView(makeGroupRow("hake_tab_proxy", HakecordTheme.HakeGlyph.GEAR, 0xff6eb6ff,
                 "Core", "Integration, startup & network", null,
                 v -> showPage(PAGE_CORE, true)));
-        HakecordTheme.addGroupDivider(this, coreGroup, 60);
-        coreGroup.addView(makeGroupRow(HakecordTheme.HakeGlyph.EYE, 0xff5ca9ff,
-                "Welcome & Auth UI", "Preview classic login screen", null,
-                v -> HakecordAuthOverlay.showPreview(this)));
+        HakecordTheme.addGroupDivider(this, coreGroup, 62);
+        coreGroup.addView(makeGroupRow("hake_about_icon", HakecordTheme.HakeGlyph.SHIELD, 0xff5ca9ff,
+                "Account Switcher", "Backup, restore & switch saved accounts",
+                backupCount > 0 ? backupCount + " SAVED" : null,
+                v -> showAccountSwitcherDialog()));
         content.addView(coreGroup);
 
         // 2. MODIFICATIONS (BetterDiscord / Vencord classic group)
         content.addView(HakecordTheme.makeCategoryHeader(this, "Modifications"));
         LinearLayout modsGroup = HakecordTheme.makeCategoryGroup(this);
-        modsGroup.addView(makeGroupRow(HakecordTheme.HakeGlyph.PUZZLE, 0xff7b9bff,
+        modsGroup.addView(makeGroupRow("hake_tab_chat", HakecordTheme.HakeGlyph.PUZZLE, 0xff7b9bff,
                 "Plugins", "Anti-delete, rainbow, Nitro & UI tweaks",
                 enabledCount + " ON", v -> showPage(PAGE_PLUGINS, true)));
-        HakecordTheme.addGroupDivider(this, modsGroup, 60);
-        modsGroup.addView(makeGroupRow(HakecordTheme.HakeGlyph.BRUSH, 0xff5fc8ff,
+        HakecordTheme.addGroupDivider(this, modsGroup, 62);
+        modsGroup.addView(makeGroupRow("hake_tab_theme", HakecordTheme.HakeGlyph.BRUSH, 0xff5fc8ff,
                 "Themes", "Wallpapers, color presets & dark surfaces",
                 presetLabel, v -> showPage(PAGE_THEMES, true)));
-        HakecordTheme.addGroupDivider(this, modsGroup, 60);
+        HakecordTheme.addGroupDivider(this, modsGroup, 62);
         modsGroup.addView(makeGroupRow(HakecordTheme.HakeGlyph.CODE, 0xff9b8cff,
                 "Custom CSS", "Edit live accent, surface & radius tokens",
                 null, v -> showPage(PAGE_CSS, true)));
-        HakecordTheme.addGroupDivider(this, modsGroup, 60);
+        HakecordTheme.addGroupDivider(this, modsGroup, 62);
         modsGroup.addView(makeGroupRow(HakecordTheme.HakeGlyph.EMOTE, 0xfff5c84c,
                 "Emotes", "Nitro emote spoof & sticker URLs",
                 null, v -> showPage(PAGE_EMOTES, true)));
@@ -522,7 +551,7 @@ public class HakecordSettingsActivity extends Activity {
         // 4. INFO
         content.addView(HakecordTheme.makeCategoryHeader(this, "Info"));
         LinearLayout infoGroup = HakecordTheme.makeCategoryGroup(this);
-        infoGroup.addView(makeGroupRow(HakecordTheme.HakeGlyph.INFO, 0xff6eb6ff,
+        infoGroup.addView(makeGroupRow("hake_tab_info", HakecordTheme.HakeGlyph.INFO, 0xff6eb6ff,
                 "About Hakecord", "Version, GitHub, patch notes & issues",
                 "v1.0.0", v -> showPage(PAGE_ABOUT, true)));
         content.addView(infoGroup);
@@ -613,25 +642,26 @@ public class HakecordSettingsActivity extends Activity {
                 },
                 null
         ));
-        content.addView(makeHubCard(
-                HakecordTheme.HakeGlyph.EYE, 0xff2e86ff,
-                "Preview Welcome / Login UI", "View the classic Hakecord Welcome, Register & Login screen",
-                false, v -> HakecordAuthOverlay.showPreview(this)
-        ));
-        content.addView(makeHubCard(
-                HakecordTheme.HakeGlyph.GEAR, 0xff2f5ed4,
-                "Restart Hakecord", "Apply pending theme or hook changes immediately",
-                false, v -> DiscordTools.restartDiscord(this)
-        ));
-        content.addView(makeHubCard(
-                HakecordTheme.HakeGlyph.SLIDERS, 0xff3b4764,
-                "Legacy Preference List", "Open the classic preference screen (Account Switcher, Proxy, etc.)",
-                false, v -> {
-                    Intent i = new Intent(this, BlueSettingsActivity.class);
-                    i.putExtra("legacy", true);
-                    startActivity(i);
-                }
-        ));
+        int backupCount = 0;
+        try {
+            backupCount = AccountSwitcher.AccountBackup.getBackups(this).size();
+        } catch (Throwable ignored) {
+        }
+        LinearLayout acctGroup = HakecordTheme.makeCategoryGroup(this);
+        acctGroup.addView(makeGroupRow("hake_about_icon", HakecordTheme.HakeGlyph.SHIELD, 0xff5ca9ff,
+                "Account Switcher", "Backup, restore, delete backups & copy token",
+                backupCount > 0 ? backupCount + " SAVED" : null,
+                v -> showAccountSwitcherDialog()));
+        content.addView(acctGroup);
+
+        TextView restartBtn = HakecordTheme.makeButton3D(
+                this, "Restart Hakecord", HakecordTheme.getAccentColor(), 14f, 4f, 15f);
+        restartBtn.setPadding(dp(16), dp(11), dp(16), dp(15));
+        restartBtn.setOnClickListener(v -> DiscordTools.restartDiscord(this));
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        rLp.topMargin = dp(12);
+        content.addView(restartBtn, rLp);
 
         return wrapInScrollPage(buildTopBar("Core", false, 0, null), content);
     }
@@ -698,13 +728,12 @@ public class HakecordSettingsActivity extends Activity {
             String[] tabs = {"All", "Enabled", "Disabled"};
             for (String t : tabs) {
                 boolean active = t.equals(pluginFilter);
-                TextView pill = HakecordTheme.makePill(
+                TextView pill = HakecordTheme.makeButton3D(
                         this, t,
-                        active ? HakecordTheme.getAccentColor() : HakecordTheme.getCardColor(),
-                        active ? 0 : HakecordTheme.getCardBorderColor(),
-                        active ? Color.WHITE : HakecordTheme.TEXT_SECONDARY,
-                        13f
+                        active ? HakecordTheme.getAccentColor() : 0xff2b395c,
+                        12f, active ? 3.5f : 3f, 12.5f
                 );
+                pill.setPadding(dp(14), dp(7), dp(14), dp(10));
                 pill.setOnClickListener(v -> {
                     pluginFilter = t;
                     renderRef[0].run();
@@ -820,9 +849,9 @@ public class HakecordSettingsActivity extends Activity {
             bottom.setOrientation(LinearLayout.HORIZONTAL);
             bottom.setGravity(Gravity.END);
             bottom.setPadding(0, dp(8), 0, 0);
-            TextView btn = HakecordTheme.makePill(this, "Settings  \u203a",
-                    0xff283556, HakecordTheme.getCardBorderColor(), 0xffe0e8fa, 11.5f);
-            btn.setPadding(dp(12), dp(4), dp(12), dp(4));
+            TextView btn = HakecordTheme.makeButton3D(this, "Settings  \u203a",
+                    0xff33508a, 10f, 3f, 11.5f);
+            btn.setPadding(dp(14), dp(5), dp(14), dp(8));
             btn.setOnClickListener(pd.settingsClick);
             bottom.addView(btn);
             wrap.addView(bottom, HakecordTheme.matchWrap());
@@ -1016,13 +1045,12 @@ public class HakecordSettingsActivity extends Activity {
             tabRow.removeAllViews();
             for (String tab : new String[]{"Featured", "My Themes", "More"}) {
                 boolean active = tab.equals(themeTab);
-                TextView pill = HakecordTheme.makePill(
+                TextView pill = HakecordTheme.makeButton3D(
                         this, tab,
-                        active ? HakecordTheme.getAccentColor() : HakecordTheme.getCardColor(),
-                        active ? 0 : HakecordTheme.getCardBorderColor(),
-                        active ? Color.WHITE : HakecordTheme.TEXT_SECONDARY,
-                        13f
+                        active ? HakecordTheme.getAccentColor() : 0xff2b395c,
+                        12f, active ? 3.5f : 3f, 12.5f
                 );
+                pill.setPadding(dp(14), dp(7), dp(14), dp(10));
                 pill.setOnClickListener(v -> {
                     themeTab = tab;
                     renderRef[0].run();
@@ -1076,13 +1104,16 @@ public class HakecordSettingsActivity extends Activity {
         };
         renderRef[0].run();
 
-        // Bottom "Pick Custom Wallpaper" / Theme Folder button
+        // Bottom 3D "Pick Custom Wallpaper" button
         LinearLayout folderBtn = new LinearLayout(this);
         folderBtn.setOrientation(LinearLayout.HORIZONTAL);
         folderBtn.setGravity(Gravity.CENTER);
-        folderBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
-        folderBtn.setBackground(HakecordTheme.rippleCard(
-                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), 14f));
+        folderBtn.setPadding(dp(16), dp(11), dp(16), dp(15));
+        folderBtn.setBackground(HakecordTheme.button3D(
+                this, 0xff3b5280, 0xff2b3d63, 0xff19253f, 14f, 4f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            folderBtn.setStateListAnimator(null);
+        }
         HakecordTheme.HakeGlyph folder = new HakecordTheme.HakeGlyph(
                 this, HakecordTheme.HakeGlyph.FOLDER, 0xfff5c84c);
         LinearLayout.LayoutParams fIconLp = new LinearLayout.LayoutParams(dp(20), dp(20));
@@ -1090,6 +1121,7 @@ public class HakecordSettingsActivity extends Activity {
         folderBtn.addView(folder, fIconLp);
         folderBtn.addView(HakecordTheme.makeText(this, "Pick Custom Wallpaper", 14f, Color.WHITE, true));
         folderBtn.setClickable(true);
+        folderBtn.setFocusable(true);
         folderBtn.setOnClickListener(v -> pickWallpaper());
         LinearLayout.LayoutParams btnLp = HakecordTheme.matchWrap();
         btnLp.topMargin = dp(8);
@@ -1170,7 +1202,8 @@ public class HakecordSettingsActivity extends Activity {
                     new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER));
             row.addView(checkCircle, new LinearLayout.LayoutParams(dp(32), dp(32)));
         } else {
-            TextView applyBtn = HakecordTheme.makePill(this, "Apply", accent, 0, Color.WHITE, 12.5f);
+            TextView applyBtn = HakecordTheme.makeButton3D(this, "Apply", accent, 11f, 3.5f, 12.5f);
+            applyBtn.setPadding(dp(15), dp(6), dp(15), dp(10));
             applyBtn.setOnClickListener(apply);
             row.addView(applyBtn);
         }
@@ -1266,15 +1299,19 @@ public class HakecordSettingsActivity extends Activity {
         LinearLayout previewBtn = new LinearLayout(this);
         previewBtn.setOrientation(LinearLayout.HORIZONTAL);
         previewBtn.setGravity(Gravity.CENTER);
-        previewBtn.setPadding(dp(16), dp(13), dp(16), dp(13));
-        previewBtn.setBackground(HakecordTheme.rippleCard(
-                this, HakecordTheme.getCardColor(), HakecordTheme.getCardBorderColor(), 14f));
+        previewBtn.setPadding(dp(16), dp(11), dp(16), dp(15));
+        previewBtn.setBackground(HakecordTheme.button3D(
+                this, 0xff40547f, 0xff314163, 0xff1e2940, 14f, 4f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            previewBtn.setStateListAnimator(null);
+        }
         HakecordTheme.HakeGlyph eye = new HakecordTheme.HakeGlyph(this, HakecordTheme.HakeGlyph.EYE, Color.WHITE);
         LinearLayout.LayoutParams eIconLp = new LinearLayout.LayoutParams(dp(18), dp(18));
         eIconLp.setMarginEnd(dp(8));
         previewBtn.addView(eye, eIconLp);
         previewBtn.addView(HakecordTheme.makeText(this, "Preview", 14.5f, Color.WHITE, true));
         previewBtn.setClickable(true);
+        previewBtn.setFocusable(true);
         previewBtn.setOnClickListener(v -> {
             String raw = editor.getText().toString();
             editor.setText(highlightCss(raw));
@@ -1288,18 +1325,27 @@ public class HakecordSettingsActivity extends Activity {
         pLp.setMarginEnd(dp(8));
         actions.addView(previewBtn, pLp);
 
+        int cssAccent = HakecordTheme.getAccentColor();
         LinearLayout applyBtn = new LinearLayout(this);
         applyBtn.setOrientation(LinearLayout.HORIZONTAL);
         applyBtn.setGravity(Gravity.CENTER);
-        applyBtn.setPadding(dp(16), dp(13), dp(16), dp(13));
-        applyBtn.setBackground(HakecordTheme.rippleGradientCard(
-                this, HakecordTheme.getAccentColor(), HakecordTheme.darken(HakecordTheme.getAccentColor(), 0.8f), 0, 14f));
+        applyBtn.setPadding(dp(16), dp(11), dp(16), dp(15));
+        applyBtn.setBackground(HakecordTheme.button3D(
+                this,
+                HakecordTheme.lighten(cssAccent, 1.12f),
+                cssAccent,
+                HakecordTheme.darken(cssAccent, 0.68f),
+                14f, 4f));
+        if (Build.VERSION.SDK_INT >= 21) {
+            applyBtn.setStateListAnimator(null);
+        }
         HakecordTheme.HakeGlyph chk = new HakecordTheme.HakeGlyph(this, HakecordTheme.HakeGlyph.CHECK, Color.WHITE);
         LinearLayout.LayoutParams cIconLp = new LinearLayout.LayoutParams(dp(18), dp(18));
         cIconLp.setMarginEnd(dp(8));
         applyBtn.addView(chk, cIconLp);
         applyBtn.addView(HakecordTheme.makeText(this, "Apply", 14.5f, Color.WHITE, true));
         applyBtn.setClickable(true);
+        applyBtn.setFocusable(true);
         applyBtn.setOnClickListener(v -> {
             String raw = editor.getText().toString();
             boolean ok = HakecordTheme.applyCustomCss(raw, true);
@@ -1802,22 +1848,237 @@ public class HakecordSettingsActivity extends Activity {
         );
     }
 
+    private void showAccountSwitcherDialog() {
+        Dialogs.newBuilder(this)
+                .setTitle("Account Switcher")
+                .setItems(new String[]{
+                        "Backup Current Account",
+                        "Restore Account Backup",
+                        "Delete Backups",
+                        "Copy Current Token"
+                }, (dialog, which) -> {
+                    switch (which) {
+                        case 0: createAccountBackup(); break;
+                        case 1: AccountSwitcher.restoreBackup(this); break;
+                        case 2: deleteAccountBackups(); break;
+                        case 3: copyCurrentToken(); break;
+                    }
+                })
+                .setPositiveButton("Close")
+                .showSafely();
+    }
+
+    private void createAccountBackup() {
+        try {
+            final MeUser self = StoreUtils.getSelf();
+            final String token = StoreUtils.getAuthToken();
+            final String fingerprint = StoreStream.getAuthentication().getFingerprint$app_productionGoogleRelease();
+            if (self == null || token == null || token.isEmpty()) {
+                Dialogs.basicAlert(this, "Account Switcher",
+                        "Could not read your live account session on Discord 359's React Native store yet. Existing backups can still be restored or deleted.");
+                return;
+            }
+            final String name = DisplayNameUtils.getUsernameWithDiscriminator(self);
+            Dialogs.newBuilder(this)
+                    .setTitle("Backup " + name + "?")
+                    .setMessage("Saves your account name and token locally inside Hakecord's private storage. Never share your token with anyone.")
+                    .setNegativeButton("Cancel")
+                    .setPositiveButton("Backup", (dialog, which) -> {
+                        new AccountSwitcher.AccountBackup(
+                                String.valueOf(self.getId()),
+                                name,
+                                System.currentTimeMillis(),
+                                token,
+                                fingerprint,
+                                self.getMfaEnabled()
+                        ).addBackup(this);
+                        ToastUtil.customToast(this, "Backup saved");
+                        showPage(currentPage, false);
+                    })
+                    .showSafely();
+        } catch (Throwable t) {
+            LogUtils.log(TAG, "createAccountBackup failed", t);
+            Dialogs.basicAlert(this, "Account Switcher",
+                    "Live session backup is unavailable on Discord 359's React Native store. Existing backups can still be restored or deleted.");
+        }
+    }
+
+    private void deleteAccountBackups() {
+        final ArrayList<AccountSwitcher.AccountBackup> backups = AccountSwitcher.AccountBackup.getBackups(this);
+        if (backups.isEmpty()) {
+            Dialogs.basicAlert(this, "Account Switcher", "There are no backups to delete.");
+            return;
+        }
+        final CharSequence[] names = new CharSequence[backups.size()];
+        for (int i = 0; i < backups.size(); i++) {
+            AccountSwitcher.AccountBackup b = backups.get(i);
+            names[i] = b.getAccountName() + "\n(backed up at " + DiscordTools.formatDate(b.getBackupTime()) + ")";
+        }
+        final boolean[] checked = new boolean[backups.size()];
+        Dialogs.newBuilder(this)
+                .setTitle("Select backups to delete")
+                .setMultiChoiceItems(names, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
+                .setNeutralButton("Delete All", (dialog, which) -> {
+                    AccountSwitcher.AccountBackup.clearBackups(this);
+                    ToastUtil.customToast(this, "Backups cleared");
+                    showPage(currentPage, false);
+                })
+                .setNegativeButton("Cancel")
+                .setPositiveButton("Confirm", (dialog, which) -> {
+                    int count = 0;
+                    for (int i = 0; i < checked.length; i++) {
+                        if (checked[i]) {
+                            backups.get(i).deleteBackup(this);
+                            count++;
+                        }
+                    }
+                    ToastUtil.customToast(this, count == 0
+                            ? "No backups selected"
+                            : StringUtils.plural("backup", count) + " deleted.");
+                    showPage(currentPage, false);
+                })
+                .showSafely();
+    }
+
+    private void copyCurrentToken() {
+        try {
+            final String token = StoreUtils.getAuthToken();
+            if (token == null || token.isEmpty()) {
+                Dialogs.basicAlert(this, "Account Switcher",
+                        "Could not read your current auth token on Discord 359's React Native store.");
+                return;
+            }
+            StandardAlerts.showCopyTokenWarning(this, () -> {
+                ClipboardUtil.copy(token);
+                ToastUtil.toast("Token copied to clipboard. DO NOT SHARE YOUR TOKEN!");
+            }, () -> {
+                try {
+                    MeUser self = StoreUtils.getSelf();
+                    String fingerprint = StoreStream.getAuthentication().getFingerprint$app_productionGoogleRelease();
+                    ClipboardUtil.copy(new JSONObject()
+                            .put("id", self != null ? self.getId() : 0)
+                            .put("username", self != null ? self.getUsername() : "")
+                            .put("token", token)
+                            .put("fingerprint", fingerprint)
+                            .toString(1));
+                    ToastUtil.toast("Account data copied to clipboard. DO NOT SHARE!");
+                } catch (Throwable ignore) {
+                    ToastUtil.toast("Failed to serialize account data");
+                }
+            });
+        } catch (Throwable t) {
+            LogUtils.log(TAG, "copyCurrentToken failed", t);
+            Dialogs.basicAlert(this, "Account Switcher",
+                    "Reading your current token is unavailable on Discord 359's React Native store.");
+        }
+    }
+
     private void pickCustomFont() {
-        String[] opts = {"Default (Reset)", "Open Legacy Font Picker"};
+        String[] opts = {"Pre-installed Fonts", "Select Font File (.ttf / .otf)", "Default (Reset)"};
         Dialogs.newBuilder(this)
                 .setTitle("Custom Font")
                 .setItems(opts, (d, which) -> {
                     if (which == 0) {
-                        Prefs.setString(PreferenceKeys.CUSTOM_FONT, CustomFont.DEFAULT_VALUE);
+                        showBundledFontsDialog();
+                    } else if (which == 1) {
+                        try {
+                            Intent intent = IntentUtils.createGetFileIntent(
+                                    "Choose a font...",
+                                    FileUtils.isUsingSaf()
+                                            ? android.provider.MediaStore.Downloads.INTERNAL_CONTENT_URI
+                                            : Uri.fromFile(FileUtils.getDownloadsDir()));
+                            startActivityForResult(intent, REQ_PICK_FONT);
+                        } catch (Throwable t) {
+                            LogUtils.log(TAG, "pick font intent failed", t);
+                            ToastUtil.customToast(this, "Could not open file picker");
+                        }
+                    } else {
+                        CustomFont.reset();
                         markRestartNeeded();
                         ToastUtil.customToast(this, "Font reset to default");
                         showPage(PAGE_PLUGINS, false);
-                    } else {
-                        Intent i = new Intent(this, BlueSettingsActivity.class);
-                        i.putExtra("legacy", true);
-                        i.putExtra(BlueSettingsActivity.EXTRA_PREF_KEY, com.bluecord.R.xml.prefs_theme);
-                        startActivity(i);
                     }
+                })
+                .setNegativeButton("Cancel")
+                .showSafely();
+    }
+
+    private void showBundledFontsDialog() {
+        List<String> assetPaths = new ArrayList<>();
+        List<String> displayNames = new ArrayList<>();
+        assetPaths.add(CustomFont.DEFAULT_VALUE);
+        displayNames.add("Default");
+
+        Map<String, String> labels = new HashMap<>();
+        labels.put("ggsans-Normal.ttf", "Discord Sans (Normal)");
+        labels.put("ggsans-Medium.ttf", "Discord Sans (Medium)");
+        labels.put("ggsans-Semibold.ttf", "Discord Sans (Semibold)");
+        labels.put("ggsans-Bold.ttf", "Discord Sans (Bold)");
+        labels.put("ggsans-ExtraBold.ttf", "Discord Sans (ExtraBold)");
+        labels.put("ggsans-NormalItalic.ttf", "Discord Sans (Italic)");
+        labels.put("ggsans-MediumItalic.ttf", "Discord Sans (Medium Italic)");
+        labels.put("ggsans-SemiboldItalic.ttf", "Discord Sans (Semibold Italic)");
+        labels.put("ggsans-BoldItalic.ttf", "Discord Sans (Bold Italic)");
+        labels.put("ggsans-ExtraBoldItalic.ttf", "Discord Sans (ExtraBold Italic)");
+        labels.put("ggmono-Normal.ttf", "Discord Mono");
+        labels.put("ggmono-Bold.ttf", "Discord Mono (Bold)");
+        labels.put("ABCGintoNord-ExtraBold.ttf", "Ginto Nord (ExtraBold)");
+        labels.put("ABCGintoNord-ExtraBoldItalic.ttf", "Ginto Nord (ExtraBold Italic)");
+        labels.put("ABCGintoDiscordNord-Bold.ttf", "Ginto Discord (Bold)");
+        labels.put("ABCGintoDiscordNord-BoldItalic.ttf", "Ginto Discord (Bold Italic)");
+        labels.put("ABCGintoDiscordNord-BlackItalic.ttf", "Ginto Discord (Black Italic)");
+        labels.put("SourceCodePro-Normal.ttf", "Source Code Pro");
+        labels.put("SourceCodePro-Bold.ttf", "Source Code Pro (Bold)");
+        labels.put("sourcecodepro_semibold.ttf", "Source Code Pro (Semibold)");
+        labels.put("ginto_regular.ttf", "Ginto (Regular)");
+        labels.put("ginto_medium.ttf", "Ginto (Medium)");
+        labels.put("ginto_bold.ttf", "Ginto (Bold)");
+        labels.put("whitney_medium.ttf", "Whitney (Medium)");
+        labels.put("whitney_semibold.ttf", "Whitney (Semibold)");
+        labels.put("whitney_bold.ttf", "Whitney (Bold)");
+
+        try {
+            String[] found = getAssets().list("fonts");
+            if (found != null) {
+                Arrays.sort(found, String.CASE_INSENSITIVE_ORDER);
+                for (String name : found) {
+                    if (name.endsWith(".ttf") || name.endsWith(".otf")) {
+                        assetPaths.add("fonts/" + name);
+                        String nice = labels.get(name);
+                        if (nice == null) {
+                            nice = name.replaceFirst("\\.(ttf|otf)$", "").replace('_', ' ').replace('-', ' ');
+                        }
+                        displayNames.add(nice);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            LogUtils.log(TAG, "listing bundled fonts failed", t);
+        }
+
+        String current = Prefs.getString(PreferenceKeys.CUSTOM_FONT, CustomFont.DEFAULT_VALUE);
+        int selected = 0;
+        for (int i = 0; i < assetPaths.size(); i++) {
+            if (assetPaths.get(i).equals(current)) {
+                selected = i;
+                break;
+            }
+        }
+
+        Dialogs.newBuilder(this)
+                .setTitle("Choose a Font")
+                .setSingleChoiceItems(displayNames.toArray(new String[0]), selected, (d, which) -> {
+                    d.dismiss();
+                    if (which == 0) {
+                        CustomFont.reset();
+                        ToastUtil.customToast(this, "Font reset to default");
+                    } else {
+                        CustomFont.setPreInstalledFont(
+                                new CustomFont.FontAsset(assetPaths.get(which), displayNames.get(which)));
+                        ToastUtil.customToast(this, "Font set to " + displayNames.get(which));
+                    }
+                    markRestartNeeded();
+                    showPage(PAGE_PLUGINS, false);
                 })
                 .setNegativeButton("Cancel")
                 .showSafely();

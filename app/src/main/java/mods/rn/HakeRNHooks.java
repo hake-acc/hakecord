@@ -1291,8 +1291,10 @@ public final class HakeRNHooks {
             }
         };
         decor.post(pass);
-        decor.postDelayed(pass, 1200L);
-        decor.postDelayed(pass, 3000L);
+        decor.postDelayed(pass, 1000L);
+        decor.postDelayed(pass, 2200L);
+        decor.postDelayed(pass, 3600L);
+        decor.postDelayed(pass, 5000L);
     }
 
     private static void applyBackgroundPass(View view, int mode, int targetColor) {

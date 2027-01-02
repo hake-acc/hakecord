@@ -306,6 +306,100 @@ public final class HakecordTheme {
     }
 
     /**
+     * Tactile Duolingo-style 3D beveled button drawable: rich vertical gradient face,
+     * subtle glossy top highlight, crisp darker bottom 3D lip that compresses on press.
+     */
+    public static android.graphics.drawable.Drawable button3D(
+            Context ctx, int topColor, int bottomColor, int lipColor, float radiusDp, float lipDp) {
+        int lipPx = Math.max(2, dp(ctx, lipDp));
+        float r = dpf(ctx, radiusDp);
+
+        // Default unpressed: lip layer + face shifted up by lipPx
+        GradientDrawable lip = new GradientDrawable();
+        lip.setColor(lipColor);
+        lip.setCornerRadius(r);
+
+        GradientDrawable face = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{topColor, bottomColor});
+        face.setCornerRadius(r);
+        face.setStroke(Math.max(1, dp(ctx, 1f)), withAlpha(0xffffffff, 0x26));
+
+        android.graphics.drawable.LayerDrawable normal =
+                new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{lip, face});
+        normal.setLayerInset(1, 0, 0, 0, lipPx);
+
+        // Pressed: face shifts down over the lip for tactile 3D push-down
+        GradientDrawable pressedFace = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{darken(topColor, 0.94f), darken(bottomColor, 0.92f)});
+        pressedFace.setCornerRadius(r);
+        pressedFace.setStroke(Math.max(1, dp(ctx, 1f)), withAlpha(0xffffffff, 0x1a));
+
+        android.graphics.drawable.LayerDrawable pressed =
+                new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{pressedFace});
+        pressed.setLayerInset(0, 0, lipPx, 0, 0);
+
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+        states.addState(new int[]{}, normal);
+        return states;
+    }
+
+    /**
+     * Styles a TextView as a chunky playful 3D button with crisp bottom bevel and zero flat shadow.
+     */
+    public static TextView makeButton3D(
+            Context ctx, String label, int faceColor, float radiusDp, float lipDp, float textSp) {
+        int top = lighten(faceColor, 1.12f);
+        int lip = darken(faceColor, 0.68f);
+        TextView tv = makeText(ctx, label, textSp, Color.WHITE, true);
+        tv.setGravity(Gravity.CENTER);
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        tv.setPadding(dp(ctx, 16), dp(ctx, 9), dp(ctx, 16), dp(ctx, 9 + lipDp));
+        tv.setBackground(button3D(ctx, top, faceColor, lip, radiusDp, lipDp));
+        if (Build.VERSION.SDK_INT >= 21) {
+            tv.setStateListAnimator(null);
+        }
+        tv.setClickable(true);
+        tv.setFocusable(true);
+        return tv;
+    }
+
+    public static int lighten(int color, float factor) {
+        int r = Math.max(0, Math.min(255, Math.round(Color.red(color) * factor)));
+        int g = Math.max(0, Math.min(255, Math.round(Color.green(color) * factor)));
+        int b = Math.max(0, Math.min(255, Math.round(Color.blue(color) * factor)));
+        return Color.argb(Color.alpha(color), r, g, b);
+    }
+
+    /**
+     * Renders one of the beloved legacy Hakecord PNG icons (hake_tab_info, hake_tab_chat,
+     * hake_tab_theme, hake_tab_proxy, hake_about_icon) inside a clean rounded slot.
+     */
+    public static View legacyIconBadge(Context ctx, String drawableName, int fallbackGlyph,
+                                       int fallbackTint, int sizeDp) {
+        int resId = resolveDrawable(ctx, drawableName);
+        if (resId != 0) {
+            android.widget.ImageView iv = new android.widget.ImageView(ctx);
+            iv.setImageResource(resId);
+            if ("hake_about_icon".equals(drawableName)) {
+                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                iv.setBackground(cardDrawable(ctx, getAccentColor(), 0, sizeDp * 0.28f));
+                if (Build.VERSION.SDK_INT >= 21) {
+                    iv.setClipToOutline(true);
+                }
+            } else {
+                iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(ctx, sizeDp), dp(ctx, sizeDp));
+            iv.setLayoutParams(lp);
+            return iv;
+        }
+        return iconBadge(ctx, fallbackGlyph, withAlpha(fallbackTint, 0x2e), fallbackTint, sizeDp);
+    }
+
+    /**
      * Vanilla Discord / Vencord / BetterDiscord style uppercase category section header
      * with a tiny playful sky-blue sparkle/dot accent.
      */

@@ -177,9 +177,10 @@ public final class HakecordAuthOverlay {
         if (bannerRes != 0) {
             ImageView bImg = new ImageView(activity);
             bImg.setImageResource(bannerRes);
-            bImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            bImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            bImg.setAdjustViewBounds(true);
             bannerCard.addView(bImg, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
         }
         FrameLayout.LayoutParams bannerLp = new FrameLayout.LayoutParams(
                 bannerW, bannerH, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -307,19 +308,12 @@ public final class HakecordAuthOverlay {
     }
 
     private static View makeAuthButton(Context ctx, String label, int bgColor, View.OnClickListener onClick) {
-        TextView btn = new TextView(ctx);
-        btn.setText(label);
-        btn.setTextColor(Color.WHITE);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-        btn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        btn.setGravity(Gravity.CENTER);
-        btn.setSingleLine(true);
-        btn.setBackground(HakecordTheme.rippleCard(ctx, bgColor, 0, 9f));
-        btn.setClickable(true);
-        btn.setFocusable(true);
+        TextView btn = HakecordTheme.makeButton3D(ctx, label, bgColor, 12f, 4f, 15.5f);
+        btn.setPadding(HakecordTheme.dp(ctx, 16), HakecordTheme.dp(ctx, 10),
+                HakecordTheme.dp(ctx, 16), HakecordTheme.dp(ctx, 14));
         btn.setOnClickListener(onClick);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, HakecordTheme.dp(ctx, 48));
+                ViewGroup.LayoutParams.MATCH_PARENT, HakecordTheme.dp(ctx, 50));
         lp.bottomMargin = HakecordTheme.dp(ctx, 12);
         btn.setLayoutParams(lp);
         return btn;

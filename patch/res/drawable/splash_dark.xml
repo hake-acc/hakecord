@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#ff183868"
+                android:centerColor="#ff0f1d38"
+                android:endColor="#ff0d152b" />
+        </shape>
+    </item>
+    <item android:width="180dip" android:height="133dip" android:gravity="center">
+        <bitmap
+            android:gravity="fill"
+            android:src="@drawable/bluecord_logo_big"
+            android:tileMode="disabled" />
+    </item>
+</layer-list>
